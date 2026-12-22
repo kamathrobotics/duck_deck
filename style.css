@@ -88,3 +88,7 @@ aside:not(.right) .row{padding-block:3px}
 #pad{min-width:0}
 .download{color:#ffbc91;text-decoration:none;font-weight:600;padding:10px}
 @media(max-width:1150px){.brand img{width:96px;height:24px}.brand{padding-right:5px}}
+
+#padButtons{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:13px}
+#padButtons span{padding:8px 2px}
+@media(max-height:700px){#tester{padding:8px 16px}#tester p{margin:4px 0}.stick{margin:3px auto}}

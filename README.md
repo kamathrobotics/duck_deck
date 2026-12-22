@@ -37,6 +37,21 @@ Tap the active mode again to turn it off. A live behavior starts from an armed s
 
 ## Steam Deck
 
+Open Controls, move a stick, and release all controls before tapping Done. On a Chrome Flatpak that cannot discover a pad, give Chrome read-only udev access with `flatpak override --user --filesystem=/run/udev:ro com.google.Chrome`, then fully exit and reopen Chrome. Use a Steam Input gamepad layout with your preferred trackpad and rear mouse bindings.
+
+| Standard gamepad | Duck Deck |
+| --- | --- |
+| Left stick / L3 | Walk and turn / toggle Follow |
+| Right stick / R3 | Look around / toggle Focus |
+| L1 / R1 | Hold for live drive, look and face skills / flashlight |
+| L2 / R2 | Proportional brake / beak opening |
+| A / B | Sit or stand / software Stop and disarm |
+| X / Y | Nod / shake head |
+| D-pad up / down | Toggle camera / 2D floor map |
+| D-pad left / right | Toggle ToF points / rays |
+
+Stop walking before A, X or Y. For live skills arm first and hold L1. B never requires L1. The Deck’s three-dot Quick Access button stays with SteamOS. Only the selected standard controller drives Duck Deck. Recenter after connection, testing, Stop or focus loss. The browser cannot reserve inputs from other programs. A ROS 2 joy node may receive every press, even during diagnostics. Disable any competing robot command path before testing.
+
 1. Extract the whole ZIP locally and keep Steam running in Desktop Mode. Add your browser as a non-Steam game. In its Steam controller settings choose **Gamepad with Mouse Trackpad**. Fully quit the browser first, then launch it from Steam and open the extracted index.html. Use Fullscreen to maximize the viewer. Focus hides the side panels and Panels brings them back.
 2. Tap **Controls** before connecting to a robot. Press A with the page focused. Pick the controller if several appear. Check both stick directions, both trigger percentages and L1, R1 and B. Adjust the dead zone just above idle drift. The setting is saved when browser storage is available. The readouts show raw input. Opening this panel requests a stop and disarms drive. Release controls before closing and re-arm manually for live driving.
 3. If the sticks only move the cursor, check Steam Input and the browser shortcut layout. Duck Deck accepts the [standard browser mapping](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad/mapping). For the Edge Flatpak, [Microsoft’s Deck setup guide](https://support.microsoft.com/en-us/edge/xbox-cloud-gaming-in-microsoft-edge-with-steam-deck) gives the controller discovery permission command `flatpak --user override --filesystem=/run/udev:ro com.microsoft.Edge`. Run it in Konsole on the Deck for that browser only and restart Edge. The cloud gaming URL and kiosk steps are unnecessary.

@@ -101,18 +101,54 @@ function accessories(p,b){
   if(amount>=.05&&(!focus||b||(!demo&&stopped)||!(demo?simReady:ready())))triggerLocked=true
   beak(triggerLocked||amount<.05?0:Math.min(1,amount))
 }
+// W3C standard mapping only. Leave Steam's system, rear and pointer controls alone.
+const bindings={
+  0:['A · Sit / stand','[data-skill="sit_toggle"]'],
+  1:['B · Stop','#stop'],
+  2:['X · Nod','[data-extra="nod"]'],
+  3:['Y · Shake head','[data-extra="shake"]'],
+  4:['L1 · Hold to drive'],5:['R1 · Light'],
+  10:['L3 · Follow','#follow'],11:['R3 · Focus','#focusView'],
+  12:['↑ Camera','#image'],13:['↓ 2D map','#mapToggle'],
+  14:['← ToF points','#cloud'],15:['→ Rays','#rays']
+}
+const mapped=Object.keys(bindings).map(Number)
+for(const i of mapped){
+  const badge=document.createElement('span')
+  badge.id='btn'+i
+  badge.textContent=bindings[i][0]
+  $('padButtons').append(badge)
+}
+let previousButtons=new Set()
 function pollButtons(){
-  const p=pad(),b=!!p?.buttons[1]?.pressed
-  if(b&&!pressed)$('stop').click()
-  pressed=b
-  const down=!!p?.buttons[5]?.pressed
-  if(!controller.blocked(p)&&document.hasFocus()&&!b&&down&&!lightHeld){
-    toggleLight()
+  const p=pad()
+  const down=new Set(mapped.filter(i=>p?.buttons[i]?.pressed))
+  const blocked=controller.blocked(p)
+  if(down.has(1)){
+    if(!previousButtons.has(1)&&!$('tester').open)$('stop').click()
+  }else if(!blocked&&p){
+    for(const i of down){
+      if(previousButtons.has(i)||i===4)continue
+      if(i===5){toggleLight();continue}
+      if(i<4){
+        if(!demo&&(!armed||!down.has(4))){feedbackFor('Arm and hold L1 for skills');continue}
+        if(p.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone())||command.some(Boolean)){
+          feedbackFor('Release sticks and stop walking first');continue
+        }
+      }
+      const target=document.querySelector(bindings[i][1])
+      if(!target||target.disabled||(i===13&&$('mapOption').hidden)){
+        feedbackFor('Action unavailable');continue
+      }
+      target.click()
+    }
   }
-  lightHeld=down
+  previousButtons=down
+  lightHeld=down.has(5)
   requestAnimationFrame(pollButtons)
 }
 function stop(reason,explicit=false){
+  if(explicit)controller.lock()
   cancelGesture()
   if(explicit||auto)clearAuto()
   if(explicit&&demo&&['kick_left','kick_right','ground_pick','roulade'].includes(state.policy))window.practice.action('stop')
@@ -276,11 +312,12 @@ const controller=(()=>{
     const supported=pads.filter(p=>p.mapping==='standard')
     if(selected===null&&supported.length){
       selected=key(supported[0])
+      waiting=true
       if(armed)stop('Controller connected • Re-arm drive',true)
     }
     const p=supported.find(x=>key(x)===selected)
     if(selected&&!p){
-      selected=null
+      selected=supported.length?'':null
       waiting=true
       stop('Controller disconnected • Drive stopped',true)
     }
@@ -293,7 +330,7 @@ const controller=(()=>{
       }
       show('hint',error||(p?'Check both sticks and triggers. Release all controls before closing.':
         supported.length?'Select a controller above to test it.':pads.length?'Unknown layout. Use Steam Input’s Gamepad template.':
-        'Press A with this window focused. If nothing appears, launch the browser through Steam with Gamepad with Mouse Trackpad.'))
+        'Move a stick here. On Deck, check Steam’s Gamepad layout and Chrome Flatpak access to /run/udev.'))
       for(let i=0;i<2;i++){
         const [x,y]=[0,1].map(j=>p?.axes[i*2+j]||0)
         $('dot'+i).style.transform='translate('+x*46+'px,'+y*46+'px)'
@@ -302,10 +339,10 @@ const controller=(()=>{
         $('bar'+i).value=v
         show('level'+i,v+'%')
       }
-      for(const i of [4,1,5])$('btn'+i).classList.toggle('on',!!p?.buttons[i]?.pressed)
+      for(const i of mapped)$('btn'+i).classList.toggle('on',!!p?.buttons[i]?.pressed)
     }
-    if(waiting&&!dialog.open&&p&&!p.axes.slice(0,4).some(v=>Math.abs(v)>zone())&&
-      ![1,4,5,6,7].some(i=>p.buttons[i]?.pressed||p.buttons[i]?.value>.04))waiting=false
+    if(waiting&&document.hasFocus()&&!document.hidden&&!dialog.open&&p&&!p.axes.slice(0,4).some(v=>Math.abs(v)>zone())&&
+      ![...mapped,6,7].some(i=>p.buttons[i]?.pressed||p.buttons[i]?.value>.04))waiting=false
     return p
   }
   select.onchange=()=>{selected=select.value;waiting=true}
@@ -315,7 +352,8 @@ const controller=(()=>{
     dialog.showModal()
   }
   dialog.onclose=()=>{keys.clear();show('note',demo?'Release controls to resume':'Drive disarmed')}
-  return {read,zone,blocked:p=>dialog.open||!!(waiting&&p)}
+  return {read,zone,lock:()=>{waiting=true},
+    blocked:p=>dialog.open||document.hidden||!document.hasFocus()||!!(waiting&&p)}
 })()
 
 const pad=()=>controller.read()
@@ -365,6 +403,7 @@ addEventListener('keydown',e=>{
 })
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
 function loseInput(){
+  controller.lock()
   keys.clear()
   if(demo&&auto==='explore'){
     command=zero();aim([0,0]);beak(0)
@@ -375,7 +414,7 @@ function loseInput(){
 for(const event of ['blur','pagehide','gamepaddisconnected'])addEventListener(event,loseInput)
 document.onvisibilitychange=()=>{if(document.hidden)loseInput()}
 setInterval(()=>{if(session?.ready){rpc('robot.health');rpc('robot.policies')}},2000)
-let lastTick=now(),pressed=false
+let lastTick=now()
 function tick(){
   const t=now(),device=pad(),blocked=controller.blocked(device),p=blocked?null:device
   const brake=Math.round(100*(p?.buttons[6]?.value||0))
