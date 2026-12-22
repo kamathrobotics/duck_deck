@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duck Deck • Microduck</title>
+<link rel="icon" type="image/svg+xml" href="assets/kamath_robotics_favicon.svg">
+<link rel="stylesheet" href="style.css">
+<!-- Offscreen texture sources for the 3D viewer. -->
+<canvas hidden id="arena" width="640" height="420"></canvas>
+<video hidden id="video" autoplay muted playsinline></video>
+<canvas id="world"></canvas>
+<header><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a><strong>DUCK <i>DECK</i></strong><b id="status"></b><button id="pad" aria-haspopup="dialog">Controls</button>
+<input id="host" aria-label="Robot IP" placeholder="Robot IP or hostname"><button id="connect">Connect</button><button id="demo">Reset sim</button><button id="focusView" aria-pressed="false">Focus</button><button id="full">Fullscreen</button></header>
+<aside>
+<details open><summary>View</summary><button id="follow" aria-pressed="false">Follow</button>
+<div class="opts"><label><input id="cloud" type="checkbox" checked>ToF points</label><label><input id="rays" type="checkbox" checked>Rays</label><label><input id="image" type="checkbox" checked>Camera</label><label><input id="floor" type="checkbox" checked>Grid</label></div>
+<label class="frame-toggle"><input id="jointFrames" type="checkbox">Joint frames</label>
+<label class="frame-toggle"><input id="imuFrames" type="checkbox">IMU frames</label>
+<div id="mapOption" hidden><label class="frame-toggle"><input id="mapToggle" type="checkbox">2D map</label></div>
+<div id="mapping" hidden><small id="mapStatus"></small></div>
+<div id="axisKey" hidden><span>X</span> <span>Y</span> <span>Z</span></div>
+<label>Plane distance<input type="range" id="plane" min=".12" max="1.5" step=".01" value=".60"></label>
+</details>
+<details open><summary>Power & health</summary><div id="power"></div><meter low="31" high="31" optimum="90" max="100"></meter><div id="health"></div></details>
+<details open><summary>Inertial sensors</summary><div id="imu"></div><div id="state"></div></details>
+</aside>
+<aside class="right">
+<details open id="actions"><summary>Actions</summary>
+<div id="skills"></div>
+<h3>Autonomy</h3>
+<div id="modes">
+<button data-mode="explore">Explore</button><button data-mode="laser">Laser track</button>
+<button data-mode="soccer">Auto soccer</button><button data-mode="scan">Head scan</button>
+</div>
+<small id="activity" role="status">Loading policies…</small>
+</details>
+
+</aside>
+<div id="legend"><span>●</span> &lt;20 cm　<b>●</b> 20–35 cm　<i>●</i> ≥35 cm</div>
+<div id="motion"></div>
+<footer><button id="enable" disabled>Enable robot</button><button id="arm">Arm drive</button><div id="guide"><span id="controls">Left drive · Right look · L2 brake · R2 beak · R1 light</span><br><span id="note">Loading MuJoCo and walking policy…</span></div>
+<select id="speed" aria-label="Drive speed"><option value=".25">25%</option><option value=".5">50%</option><option value="1">100%</option></select>
+<button id="stop">■ STOP · B / Space</button></footer>
+<dialog id="tester" aria-labelledby="testTitle">
+<div class="row"><summary id="testTitle">Controller check</summary><form method="dialog"><button>Done</button></form></div>
+<p>Drive stopped · Testing inputs only</p>
+<select id="device" aria-label="Input device"></select>
+<p id="hint"></p>
+<div class="pair">
+<div>Left · Walk / turn<div class="stick"><i id="dot0"></i></div><output id="xy0"></output>
+<p>L2 brake · <output id="level0"></output></p><progress id="bar0" max="100"></progress></div>
+<div>Right · Look<div class="stick"><i id="dot1"></i></div><output id="xy1"></output>
+<p>R2 beak · <output id="level1"></output></p><progress id="bar1" max="100"></progress></div>
+</div>
+<div class="buttons"><span id="btn4">L1 · Hold to drive</span><span id="btn1">B · Stop</span><span id="btn5">R1 · Light</span></div>
+<label>Stick dead zone <output id="percent"></output><input id="zone" type="range" min="5" max="35" value="15"></label>
+</dialog>
+<script src="physics.js"></script><script src="model.js"></script><script src="scene.js"></script><script src="actions.js"></script><script src="app.js"></script>

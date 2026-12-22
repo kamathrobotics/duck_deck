@@ -1,0 +1,206 @@
+// Run with Node and playwright-core, with Chrome installed.
+const {chromium}=require('playwright-core')
+const assert=require('node:assert/strict')
+const {pathToFileURL}=require('node:url')
+const path=require('node:path')
+;(async()=>{
+  const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+  try{
+    const p=await browser.newPage({viewport:{width:1280,height:800},offline:true})
+    const errors=[]
+    p.on('pageerror',e=>errors.push(e.message))
+    p.on('websocket',()=>errors.push('Unexpected WebSocket'))
+    await p.goto(pathToFileURL(path.join(__dirname,'index.html')).href)
+    await p.waitForFunction(()=>simReady)
+    assert.equal(await p.locator('#angles,#opacity').count(),0)
+    for(const id of ['jointFrames','imuFrames','jointFrames','imuFrames']){
+      await p.click('#'+id)
+      await p.waitForFunction(()=>{
+        const joint=document.querySelector('#jointFrames').checked
+        const imu=document.querySelector('#imuFrames').checked
+        return document.querySelector('#axisKey').hidden===!(joint||imu)&&
+          document.querySelectorAll('.imu-label:not([hidden])').length===(imu?2:0)
+      },null,{timeout:3000})
+    }
+    await p.evaluate(()=>{
+      window.mockPad={mapping:'standard',axes:[0,0,0,0],buttons:[]}
+      Object.defineProperty(navigator,'getGamepads',{value:()=>[mockPad]})
+      mockPad.axes=[0,0,-.8,-.65]
+    })
+    await p.waitForFunction(()=>gaze[0]<-.2&&gaze[1]>.5&&command.every(v=>v===0))
+    await p.waitForTimeout(1000)
+    console.log('Head pitch and yaw',await p.evaluate(()=>state.joints.slice(6,8)))
+    await p.evaluate(()=>mockPad.axes=[-.8,-1,0,0])
+    await p.waitForFunction(()=>command[0]>.2&&command[2]>.5&&command[1]===0&&gaze.every(v=>v===0))
+    await p.evaluate(()=>mockPad.axes=[0,0,0,0])
+    const following=()=>p.getAttribute('#follow','aria-pressed')
+    assert.equal(await following(),'true')
+    await p.mouse.move(640,450)
+    await p.mouse.wheel(0,-100)
+    assert.equal(await following(),'true')
+    await p.mouse.down()
+    await p.mouse.move(730,480)
+    await p.mouse.up()
+    assert.equal(await following(),'false')
+    await p.keyboard.press('c')
+    assert.equal(await p.getAttribute('#follow','aria-pressed'),'true')
+    await p.waitForTimeout(600)
+    await p.screenshot({path:'chase.png'})
+    const initial=await p.evaluate(()=>latest.distance_mm)
+    await p.keyboard.down('w')
+    await p.waitForFunction(()=>state.odom.position[0]>.12,null,{timeout:15000})
+    await p.keyboard.up('w')
+    assert.notDeepEqual(await p.evaluate(()=>latest.distance_mm),initial)
+    const start=await p.evaluate(()=>state.odom.yaw)
+    await p.keyboard.down('a')
+    await p.waitForFunction(a=>state.odom.yaw>a+.24,start,{timeout:10000})
+    await p.keyboard.press('Space')
+    await p.keyboard.up('a')
+    assert(await p.evaluate(()=>command.every(x=>x===0)))
+    await p.click('#demo')
+    await p.waitForFunction(()=>simReady&&Math.abs(state.odom.position[0])<.04)
+    await p.waitForTimeout(300)
+    const run=await p.evaluate(()=>state.resets)
+    await p.mouse.click(640,538)
+    await p.waitForFunction(()=>state.safety.fallen)
+    await p.waitForFunction(()=>state.policy==='walk'&&state.odom.position[2]>.1)
+    assert.equal(await p.evaluate(()=>state.resets),run)
+    await p.click('[data-skill=sit_toggle]')
+    await p.waitForFunction(()=>state.policy==='sit'&&state.odom.position[2]<.08)
+    await p.click('[data-skill=sit_toggle]')
+    await p.waitForFunction(()=>state.policy==='walk')
+    assert.equal(await p.locator('#depthMap').count(),0)
+    assert(await p.isVisible('#mapToggle'))
+    assert(await p.evaluate(()=>!window.scanOverlay))
+    await p.check('#mapToggle')
+    await p.waitForFunction(()=>document.querySelector('#mapStatus').textContent.includes('Floor map'))
+    assert(await p.evaluate(()=>['#','.','?'].every(cell=>practice.mapGrid().cells.includes(cell))))
+    await p.uncheck('#mapToggle')
+    assert(!await p.isVisible('#mapping'))
+    await p.click('[data-mode=explore]')
+    await p.evaluate(()=>{
+      dispatchEvent(new Event('blur'))
+      if(auto!=='explore')throw Error('Focus lost Explore selection')
+      // Reproduce the worker's recovery timeout resetting the simulation clock.
+      const original=practice.step
+      turnUntil=999
+      practice.step=()=>({...state,t:0,resets:state.resets+1})
+      try{simulate()}finally{practice.step=original}
+      if(auto!=='explore'||turnUntil!==0)throw Error('Explore did not resume after reset')
+    })
+    await p.waitForFunction(()=>auto==='explore'&&command.some(Boolean))
+    await p.click('#stop')
+    assert(await p.evaluate(()=>auto===''&&command.every(v=>v===0)))
+    await p.waitForFunction(()=>!triggerLocked)
+    await p.evaluate(()=>{mockPad.buttons[5]={pressed:true};mockPad.buttons[7]={value:.6}})
+    await p.waitForFunction(()=>light&&mouth===.6)
+    await p.waitForTimeout(200)
+    assert(await p.evaluate(()=>light&&state.joints[9]>.3))
+    await p.evaluate(()=>{mockPad.buttons=[]})
+    await p.waitForFunction(()=>mouth===0&&!lightHeld)
+    await p.click('#focusView')
+    assert(!await p.isVisible('aside')&&await p.isVisible('#stop'))
+    await p.click('#focusView')
+    await p.click('#pad')
+    await p.evaluate(()=>{
+      mockPad.axes=[0,-1,.7,0]
+      mockPad.buttons[5]={pressed:true}
+      mockPad.buttons[7]={value:.65}
+    })
+    await p.waitForFunction(()=>$('bar1').value===65&&$('btn5').classList.contains('on'))
+    await p.click('#tester form button')
+    await p.waitForTimeout(300)
+    assert(await p.evaluate(()=>controller.blocked(pad())&&command.every(x=>!x)&&!mouth&&light))
+    await p.evaluate(()=>{mockPad.axes=[0,0,0,0];mockPad.buttons=[]})
+    await p.waitForFunction(()=>!controller.blocked(pad())&&!lightHeld)
+    assert.equal(await p.locator('#skills button').count(),8)
+    assert.equal(await p.locator('#modes button').count(),4)
+    for(const [name,axis] of [['nod',0],['shake',1]]){
+      await p.click('[data-extra='+name+']')
+      await p.waitForFunction(i=>Math.abs(gaze[i])>.08,axis)
+      await p.waitForFunction(()=>!gesture&&gaze.every(x=>!x))
+    }
+    await p.click('[data-extra=light]')
+    assert(await p.evaluate(()=>!light))
+    await p.click('[data-mode=scan]')
+    await p.waitForFunction(()=>Math.abs(gaze[1])>.1&&command.every(x=>!x))
+    await p.click('[data-mode=scan]')
+    await p.waitForFunction(()=>!auto&&gaze.every(x=>!x))
+    // Exercise live control gating with a local capture channel.
+    await p.evaluate(()=>{
+      reset('test')
+      practice.mapGrid=()=>{throw Error('Live mode requested a simulated map')}
+      window.sent=[]
+      session={ready:true,pending:new Map(),id:0,dc:{readyState:'open',send:s=>sent.push(JSON.parse(s))}}
+      state={safety:{}}
+      health={healthy:true}
+      lastState=lastHealth=performance.now()
+      setInterval(()=>{lastState=lastHealth=performance.now()},50)
+      mockPad.axes=[-.6,-1,.6,-.6]
+    })
+    await p.evaluate(()=>{
+      session.pending.set(99,{method:'robot.skills'})
+      receive(session,{id:99,result:{built_in:['sit_toggle'],skills:[{name:'kick_left'}]}})
+    })
+    await p.click('#arm')
+    await p.click('[data-skill=sit_toggle]')
+    assert(await p.evaluate(()=>sent.some(m=>m.method==='robot.do'&&m.params.skill==='sit_toggle')))
+    await p.click('#mapToggle')
+    await p.waitForFunction(()=>sent.some(m=>m.method==='map.grid'))
+    await p.evaluate(()=>{
+      state.odom={position:[0,0,0],yaw:0}
+      const {id}=sent.find(m=>m.method==='map.grid')
+      receive(session,{id,result:{width:2,height:1,cells:'.#',res_m:.05,origin:[0,0],pose:{x:0,y:0,yaw:0}}})
+    })
+    assert.match(await p.textContent('#mapStatus'),/Floor map/)
+    await p.click('#mapToggle')
+    for(const mode of ['laser','soccer','explore']){
+      await p.click('[data-mode='+mode+']')
+      await p.click('[data-mode='+mode+']')
+      assert(await p.evaluate(k=>[true,false].every(v=>sent.some(m=>m.method===routes[k]&&m.params.active===v)),mode))
+    }
+    await p.evaluate(()=>{mockPad.buttons[5]={pressed:true};mockPad.buttons[7]={value:.7,pressed:true}})
+    await p.waitForFunction(()=>sent.some(m=>m.method==='robot.mouth'&&m.params.open===.7))
+    assert(await p.evaluate(()=>!sent.some(m=>['robot.move','robot.head'].includes(m.method))))
+    await p.evaluate(()=>mockPad.buttons[6]={pressed:true,value:.5})
+    await p.waitForTimeout(200)
+    assert(await p.evaluate(()=>!sent.some(m=>m.method==='robot.move')))
+    await p.evaluate(()=>mockPad.buttons[4]={pressed:true})
+    await p.waitForFunction(()=>sent.some(m=>m.method==='robot.move'&&m.params.vx>0&&m.params.vyaw>0)&&sent.some(m=>m.method==='robot.head'&&m.params.head_yaw<0))
+    assert(await p.evaluate(()=>Math.abs(command[0]-.0375)<1e-6))
+    await p.evaluate(()=>mockPad.buttons[6].value=1)
+    await p.waitForFunction(()=>command.every(x=>x===0))
+    await p.evaluate(()=>mockPad.buttons[6].value=0)
+    await p.waitForFunction(()=>command[0]>.07)
+    await p.evaluate(()=>receive(session,{method:'robot.state',params:{safety:{fallen:true}}}))
+    assert(await p.evaluate(()=>!armed&&command.every(x=>x===0)&&sent.some(m=>m.method==='robot.stop')))
+    await p.evaluate(()=>{
+      mockPad.buttons[4].pressed=false
+      receive(session,{method:'robot.state',params:{safety:{}}})
+    })
+    await p.waitForTimeout(250)
+    assert(await p.evaluate(()=>!armed))
+    await p.click('#arm')
+    await p.click('[data-mode=explore]')
+    await p.evaluate(()=>{sent=sent.filter(m=>m.method==='robot.flashlight');mockPad.buttons[4].pressed=true})
+    await p.waitForFunction(()=>command[0]>.07)
+    await p.evaluate(()=>mockPad.buttons[1]={pressed:true})
+    await p.waitForFunction(()=>sent.some(m=>m.method==='robot.stop'))
+    await p.evaluate(()=>{mockPad.buttons[1].pressed=false})
+    await p.waitForTimeout(250)
+    assert(await p.evaluate(()=>!armed&&mouth===0&&command.every(v=>v===0)&&sent.filter(m=>m.method==='robot.flashlight').length===1))
+    assert(await p.evaluate(()=>sent.some(m=>m.method==='robot.autonomous'&&!m.params.active)))
+    await p.evaluate(()=>{mockPad.buttons=[];mockPad.axes=[0,0,0,0];sent=[]})
+    await p.click('#arm')
+    await p.click('[data-extra=light]')
+    await p.click('[data-extra=nod]')
+    await p.waitForFunction(()=>sent.some(m=>m.method==='robot.head'&&Math.abs(m.params.head_pitch)>.08))
+    await p.waitForFunction(()=>!gesture)
+    await p.click('[data-mode=scan]')
+    await p.waitForFunction(()=>sent.some(m=>m.method==='robot.head'&&Math.abs(m.params.head_yaw)>.1))
+    await p.click('#stop')
+    assert(await p.evaluate(()=>!gesture&&!auto&&!armed&&sent.some(m=>m.method==='robot.flashlight')&&!sent.some(m=>m.params?.vx)))
+    assert.deepEqual(errors,[])
+    console.log('Offline MuJoCo and mock controller checks passed')
+  }finally{await browser.close()}
+})()

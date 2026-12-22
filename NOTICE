@@ -1,0 +1,11 @@
+Duck Deck
+Copyright Kamath Robotics
+Original Duck Deck code is licensed under Apache-2.0. Kamath Robotics
+branding is included for identification. The logo and favicon are local
+copies from https://github.com/kamathrobotics/sandbox/tree/main/assets.
+
+Pollen Robotics Microduck meshes, including the indexed conversion in
+model.js, retain Creative Commons Attribution-NonCommercial-ShareAlike
+terms. Source and changes are described in README.md.
+https://github.com/pollen-robotics/microduck_rl/tree/badc4e7
+See the accompanying license files and README.md for bundled components.

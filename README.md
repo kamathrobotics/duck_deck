@@ -1,0 +1,82 @@
+# Duck Deck
+
+[Kamath Robotics](https://kamathrobotics.com) · Microduck simulation and teleoperation for Steam Deck
+
+![Duck Deck dashboard](dashboard.png)
+
+## Cloudflare Pages
+
+Run `python3 pages.py` with Python 3.9+ and publish `dist` with `wrangler pages deploy dist --project-name duck-deck --branch main`. The hosted simulator offers a local ZIP for live driving. Extract it and open index.html on the same LAN as your robot. HTTPS hosting can block the robot’s plain WebSocket signaling. No robot traffic is proxied through Cloudflare.
+
+## Desktop
+
+Copy this directory to the Deck. In Desktop Mode open index.html in Chrome or Chromium and use F11 for fullscreen. No build, server or internet required. Duck Deck starts in offline MuJoCo SIM mode. Wait for the duck to appear. Follow starts on. Use W/S to walk forward or backward and A/D to turn. Arrow keys also work. On a standard controller use the left stick for walking and steering. The right stick looks up/down and left/right. I/K and J/L do the same on the keyboard. Release to return to neutral. Space or B clears the simulated drive command. Reset sim restarts the physics worker. Simulation requires no arming. Simulate closes any robot session first. Losing a real connection leaves drive disarmed and offline.
+
+The simulation uses the [Pollen Robotics Microduck simulator](https://huggingface.co/spaces/pollen-robotics/microduck-simulator) walking, stand-up, sit/stand, ground pick, left and right kick, and forward roll ONNX policies, 14-actuator collision model and nine collision meshes. MuJoCo 3.11.0 advances four 5 ms steps per 50 Hz policy inference in a local worker. Wall-clock speed depends on the device. Command limits are 0.25 m/s forward, 0.20 m/s reverse and 1 rad/s turning. These are policy inputs. Actual motion depends on balance and contacts. Falls trigger a recovery attempt and a reset if it fails.
+
+Duck Deck keeps its own practice course, sensor views and controls. The camera has a 62° vertical field of view. The 64 ToF beams intersect the floor and obstacle boxes. The IMU and pose follow physics. Battery and temperatures are examples. Manual view shows translucent obstacles. Follow shows obstacles through the simulated camera and depth returns. 
+
+## Actions and mapping
+
+View → 2D map starts off. Simulation builds a 4 cm occupancy grid from simulated ToF rays and odometry. Reset sim clears it. Live mode displays only the grid supplied by the robot. The current robot API provides no 3D map.
+
+Tap the simulated duck while walking or standing to apply a brief physical torque to the trunk. Dragging or pinching controls the camera. The walker detects the fall, settles and runs the stand-up policy. If it cannot recover in six seconds, the simulation reports a reset. A tap never pushes a live robot.
+
+Nod and Shake head run short head movements. Flashlight toggles the same light as R1. Head scan sweeps side to side continuously until tapped again, interrupted by manual drive or head input, or stopped. The browser sends these gestures through the usual head controls. Live gestures require arming and run without holding L1. If the installed skill count is even, Look up completes the final pair.
+
+Choose Sit, Stand, Ground pick, Forward roll or a kick from Actions. In simulation these run ONNX policies. On hardware, arm first and select an installed skill to send robot.do. The seat latch uses sit_toggle, with robot.policies reporting posture. Custom skills requiring additional parameters can be refused by the robot.
+
+- 2D map overlays the occupancy grid on the 3D floor. Teal cells are observed free space, orange cells are occupied and unknown cells are transparent. The overlay needs a localized pose and is independent of the Grid checkbox. On hardware the dashboard reads the existing mapd grid via map.status and map.grid. Closing this view does not erase or stop mapping.
+- Explore steers away from near ToF returns in simulation. It pauses on focus loss and resumes after refocusing, fall recovery or an automatic physics reset. Stop it by tapping Explore again, taking over with manual drive, pressing Stop or manually resetting the simulation. On hardware it switches robot.autonomous on, handing control to autod.
+- Laser track follows a virtual red dot. Tap the floor to move it. Live mode uses robot.laserTrack and the robot's camera.
+- Auto soccer adds a physical ball to the simulation and selects the nearer kick. Live mode requests autonomous robot.soccer. Simulated tracking uses target coordinates, not image recognition.
+
+Tap the active mode again to turn it off. A live behavior starts from an armed screen tap and can keep running without L1. B requests autonomy off and zeros manual velocity. An in-progress skill may finish. A disconnected browser cannot stop onboard actions. Keep the physical robot in sight and verify the stopped state before approaching.
+
+## Steam Deck
+
+1. Extract the whole ZIP locally and keep Steam running in Desktop Mode. Add your browser as a non-Steam game. In its Steam controller settings choose **Gamepad with Mouse Trackpad**. Fully quit the browser first, then launch it from Steam and open the extracted index.html. Use Fullscreen to maximize the viewer. Focus hides the side panels and Panels brings them back.
+2. Tap **Controls** before connecting to a robot. Press A with the page focused. Pick the controller if several appear. Check both stick directions, both trigger percentages and L1, R1 and B. Adjust the dead zone just above idle drift. The setting is saved when browser storage is available. The readouts show raw input. Opening this panel requests a stop and disarms drive. Release controls before closing and re-arm manually for live driving.
+3. If the sticks only move the cursor, check Steam Input and the browser shortcut layout. Duck Deck accepts the [standard browser mapping](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad/mapping). For the Edge Flatpak, [Microsoft’s Deck setup guide](https://support.microsoft.com/en-us/edge/xbox-cloud-gaming-in-microsoft-edge-with-steam-deck) gives the controller discovery permission command `flatpak --user override --filesystem=/run/udev:ro com.microsoft.Edge`. Run it in Konsole on the Deck for that browser only and restart Edge. The cloud gaming URL and kiosk steps are unnecessary.
+
+Left stick walks and turns. L1 is the live gamepad hold-to-drive control. L2 is a proportional brake in both modes. Squeezing halfway halves the selected speed and turn commands. Full squeeze commands zero. Releasing it restores the stick command, so use B to stop and disarm. Right stick aims the head. R2 opens the beak proportionally and releasing it closes the beak. R1 toggles the flashlight. In simulation the beak is visual only and the light illuminates the camera scene. B stops motion. In live mode this also closes the beak, centers the head and disarms the dashboard until Arm drive is selected again. Motors remain powered. Use one finger to orbit and two fingers to pan or pinch to zoom.
+
+## Live drive
+
+Use Steam Input's Gamepad layout for the browser and press a button to check that the header says Gamepad. If the desktop layout only emulates a keyboard and mouse, map L1 to Shift, the left stick to W/S and Q/E, the right stick to I/K and J/L and B to Space. Arm with the touchscreen or mouse, then hold L1 or Shift to drive and aim the head. Native gamepad left stick moves forward/back and turns, right stick aims the head. Keyboard uses W/S to walk, A/D to strafe and Q/E to turn. I/K pitch and J/L yaw are limited to 0.55 and 1.1 radians respectively. The Actions panel lists the skills returned by robot.skills. Release to zero the command. B, Space or STOP disarms and requests robot.stop. This is a software stop, not a power cutoff.
+
+On a trusted LAN enter the duck's hostname or IPv4 address. Allow local network access if prompted. Connect uses mediad signalling on ws port 8443, WebRTC video and the JSON-RPC data channel. Check live telemetry, clear the area and start at 25%. Enable robot requests robot.enable on after confirmation and may cause movement. Arm drive is a separate local gate. The dashboard disarms on focus loss, stale state, unhealthy status, safety flags or charge at or below 15%. Keep the robot within sight. Camera and depth are informational and do not prevent collisions.
+
+Battery percent is estimated charge, not capacity retention.
+
+Style reference [Pollen Robotics Microduck Simulator](https://huggingface.co/spaces/pollen-robotics/microduck-simulator). Anton is bundled under the SIL Open Font License in OFL.txt.
+
+A reported fall disarms live drive. The robot runs its own recovery sequence independently of Duck Deck. Re-arm only once it is upright and safe. The local robotd defaults allow three retries before parking for assistance. Simulation has its own recovery policy.
+
+## 3D view
+
+Use a WebGL 2 browser. Drag or use one finger to orbit. Right-drag to pan. Follow starts enabled and resets behind the duck when the simulator restarts. Like Pollen’s chase camera, it smooths gait sway, tracks deliberate turns, and maintains your chosen zoom as depth readings change. Wheel zoom stays in Follow. Touching or dragging the viewport detaches heading tracking. The camera continues to follow the trunk in manual orbit. Press C or tap Follow to reattach. The elevated framing leaves room above the robot for Duck Deck’s video. Collapse panels by tapping their titles. Use Camera, ToF points and Rays under View to toggle the sensor layers in the 3D scene.
+
+Live mode uses robot.model beam directions, robot.state sensor frames and tof.frame slant ranges. Only status 5 or 9 with positive distance produces a point. The latest samples are combined without hardware synchronization. Fast head motion can cause offsets. In manual view the camera plane follows the optical axis with adjustable placement and a fixed 33 cm display width. It displays the image readable from either side. It does not provide calibrated pixel-to-depth registration.
+
+The scene is centered on the trunk, with the grid scrolling from odometry, using IMU orientation and nominal height. The bundled training mesh has 14 hinges. Measured joint names drive the corresponding local hinges. The beak animation is a visual approximation, and the hardware revision can differ from this training model. Live sensor geometry comes directly from the robot. Simulation uses the training mesh sensor sites and the 45 degree ToF beam pattern.
+
+## Assets and rebuild
+
+Pollen Robotics Microduck meshes from microduck_rl revision badc4e7, src/mjlab_microduck/robot/microduck/robot_walk.xml and assets. Model data repacked as indexed triangles with quantized positions in model.js. The 3D assets and their conversion retain Creative Commons Attribution-NonCommercial-ShareAlike terms per the source README. Three.js 0.187.0 and OrbitControls are bundled in scene.js under THREE-LICENSE.
+
+To regenerate the bundles from this directory with the sibling microduck_rl checkout, run `npm install --no-save three@0.187.0 esbuild @mujoco/mujoco@3.11.0 onnxruntime-web@1.27.0` and `PATH="$PWD/node_modules/.bin:$PATH" sh build.sh`. Running the dashboard needs neither npm nor Python.
+
+## Joint & IMU frames
+
+Select Joint frames, IMU frames or both under View to draw local +X (red), +Y (green) and +Z (blue) through the shell. Gold rings identify the head and trunk IMU mounts. Zoom in to separate nearby axes. These are mount orientations, not a second set of measured inertial readings.
+
+The 15 hinge frames use named live skeleton poses when available and otherwise use the alpha hierarchy with measured angles. The head IMU uses frames.head_imu when present. Its fallback and the trunk mount come from the alpha model. Frame locations can differ from the 14-hinge training mesh, including the jaw hinge. Rebuilding also requires the sibling microduck checkout. The frame data in model.js is extracted from microduck/kinematics/assets/alpha/robot_walk.xml under the Apache 2.0 license in MICRODUCK-LICENSE.
+
+## Physics sources
+
+The offline physics.js bundle includes MuJoCo (MUJOCO-LICENSE), Microsoft ONNX Runtime Web 1.27.0 (ORT-LICENSE), and Pollen Robotics model and policy assets from Space revision a0d6bdcb515a73dbcae72ef6b5d281f18cf5da7d (POLLEN-LICENSE). Hardware mesh terms above apply. The model was stripped of visual-only geometry and extended with the practice floor and box colliders. Rebuilding with bundle-physics.py fetches these assets from Hugging Face. The bundled copy runs without a server or network connection.
+
+## License
+
+Original Duck Deck code uses [Apache 2.0](LICENSE). See [NOTICE](NOTICE) for attribution and separate mesh and branding terms.
