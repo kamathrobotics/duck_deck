@@ -8,7 +8,7 @@
 <canvas hidden id="arena" width="640" height="420"></canvas>
 <video hidden id="video" autoplay muted playsinline></video>
 <canvas id="world"></canvas>
-<header><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a><strong>DUCK <i>DECK</i></strong><b id="status"></b><button id="pad" aria-haspopup="dialog">Controls</button>
+<header><strong>DUCK <i>DECK</i></strong><b id="status"></b><button id="pad" aria-haspopup="dialog">Controls</button>
 <input id="host" aria-label="Robot IP" placeholder="Robot IP or hostname"><button id="connect">Connect</button><button id="demo">Reset sim</button><button id="focusView" aria-pressed="false">Focus</button><button id="full">Fullscreen</button></header>
 <aside>
 <details open><summary>View</summary><button id="follow" aria-pressed="false">Follow</button>
@@ -37,7 +37,7 @@
 </aside>
 <div id="legend"><span>●</span> &lt;20 cm　<b>●</b> 20–35 cm　<i>●</i> ≥35 cm</div>
 <div id="motion"></div>
-<footer><button id="enable" disabled>Enable robot</button><button id="arm">Arm drive</button><div id="guide"><span id="controls">Left drive · Right look · L2 brake · R2 beak · R1 light</span><br><span id="note">Loading MuJoCo and walking policy…</span></div>
+<footer><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a><button id="enable" disabled>Enable robot</button><button id="arm">Arm drive</button><div id="guide"><span id="controls">Left drive · Right look · L2 brake · R2 beak · R1 light</span><br><span id="note">Loading MuJoCo and walking policy…</span></div>
 <select id="speed" aria-label="Drive speed"><option value=".25">25%</option><option value=".5">50%</option><option value="1">100%</option></select>
 <button id="stop">■ STOP · B / Space</button></footer>
 <dialog id="tester" aria-labelledby="testTitle">
