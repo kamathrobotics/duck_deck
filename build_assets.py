@@ -1,4 +1,4 @@
-"""Build the static Pages site from the self-contained desktop release."""
+"""Build the static Workers site from the self-contained desktop release."""
 import json
 import shutil
 import zipfile
@@ -42,4 +42,4 @@ with zipfile.ZipFile(out / 'duck-deck.zip', 'w', zipfile.ZIP_DEFLATED) as archiv
         archive.write(root / name, name)
 for path in out.rglob('*'):
     if path.stat().st_size > 25 * 1024**2:
-        raise ValueError(f'Pages asset too large: {path}')
+        raise ValueError(f'Workers asset too large: {path}')

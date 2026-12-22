@@ -1,0 +1,7 @@
+{
+  "name": "duck-deck",
+  "compatibility_date": "2025-09-27",
+  "workers_dev": true,
+  "build": { "command": "python3 build_assets.py" },
+  "assets": { "directory": "./dist" }
+}

@@ -4,9 +4,11 @@
 
 ![Duck Deck dashboard](dashboard.png)
 
-## Cloudflare Pages
+## Cloudflare Workers Static Assets
 
-Run `python3 pages.py` with Python 3.9+ and publish `dist` with `wrangler pages deploy dist --project-name duck-deck --branch main`. The hosted simulator offers a local ZIP for live driving. Extract it and open index.html on the same LAN as your robot. HTTPS hosting can block the robot’s plain WebSocket signaling. No robot traffic is proxied through Cloudflare.
+Run `wrangler dev` locally or `wrangler deploy` to publish on workers.dev. Wrangler runs `python3 build_assets.py` (Python 3.9+) and serves only `dist`. The [static assets](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) configuration needs no paid plan or Worker script. MuJoCo and ONNX run in the browser.
+
+The hosted simulator offers a local ZIP for live driving. Extract it and open index.html on the same LAN as your robot. HTTPS hosting can block the robot’s plain WebSocket signaling. No robot traffic is proxied through Cloudflare.
 
 ## Desktop
 
