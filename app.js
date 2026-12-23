@@ -56,7 +56,7 @@ function simulate(){
     feedbackFor(auto==='explore'?'Simulation reset · Resuming Explore':'Recovery timed out · Simulation reset')
   }
   state=next
-  state.joints[9]=mouth*Math.PI/6
+  state.joints[9]=Math.max(mouth,emoteMouth)*Math.PI/6
   state.lamp=light
   health={healthy:true,battery:{volts:7.92,percent:78},cpu_temp_c:46,motors:{max_c:37}}
 }

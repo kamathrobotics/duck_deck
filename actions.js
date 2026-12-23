@@ -40,10 +40,66 @@ function runPower(name,ask){
   else{if(policyOn())rpc('robot.enable',{on:false});rpc('robot.init')}
   feedbackFor(label)
 }
+// Look at: tap the camera picture and the head turns there. It stays until you move the head or stop.
+let looking=false,lookHead=null // pitch, yaw
+function setLooking(on){
+  looking=on;lookHead=null
+  if(on)$('image').checked=true
+  $('look').setAttribute('aria-pressed',String(on))
+  document.body.classList.toggle('looking',on)
+}
+// ponytail: assumes the simulator's 62° camera for a real robot too. Use its intrinsics if taps miss.
+function lookTap(e){
+  if(!looking||!actionAllowed()||auto||(!demo&&liveMode()))return
+  const box=e.currentTarget.getBoundingClientRect(),video=$('video')
+  const turned=!demo&&Number(video.dataset.rotation||0)%180
+  const [w,h]=demo?[640,420]:turned?[video.videoHeight,video.videoWidth]:[video.videoWidth,video.videoHeight]
+  const scale=Math.min(box.width/w,box.height/h),tall=Math.tan(31*Math.PI/180)
+  const x=(e.clientX-box.x-box.width/2)/(w*scale),y=(e.clientY-box.y-box.height/2)/(h*scale)
+  const turn=(from,by,limit)=>Math.max(-limit,Math.min(limit,from+by))
+  cancelGesture()
+  lookHead=[turn(gaze[0],Math.atan(2*y*tall),.55),turn(gaze[1],-Math.atan(2*x*tall*w/h),1.1)]
+}
+// Emotes: the robot's own emotions, then three of its sounds.
+const emotes={angry:'Angry',curious:'Curious',defiant:'Defiant',devastated:'Devastated',impatient:'Impatient',laugh:'Laugh',mmh:'Mmh',mock:'Mock',sad:'Sad',yes_fast:'Yes fast'}
+const calls={greet:'Greet',coo:'Coo',alarm:'Honk'}
+let emoteSound=null,emoteMouth=0
+function playSound(name){
+  emoteSound?.pause()
+  emoteSound=new Audio('assets/emotions/'+name+'.wav')
+  emoteSound.volume=$('volume').value/100
+  emoteSound.play().catch(()=>{})
+}
+function runEmote(name){
+  if(!calls[name]){
+    runSkill(name)
+    if(demo&&gesture===name)playSound(name)
+    return
+  }
+  if(demo)playSound(name)
+  else if(session?.ready)rpc('robot.sound',{tag:name})
+}
+// The simulator plays an emotion's keyframes. A robot plays its own.
+// ponytail: the simulator has no body pitch, so that part of an emotion is not shown.
+function emoteAim(elapsed){
+  const frames=emoteFrames[gesture],i=frames.findIndex(f=>f[0]>elapsed)
+  if(i<0){gesture='';emoteMouth=0;return [0,0]}
+  const a=frames[Math.max(0,i-1)],b=frames[i],k=(elapsed-a[0])/(b[0]-a[0]||1)
+  const at=n=>a[n]+(b[n]-a[n])*Math.max(0,k)
+  if(a[7]){gesture='';emoteMouth=0;window.practice.action('sit_toggle');return [0,0]}
+  bodyPose=[at(5),0]
+  emoteMouth=at(6)
+  return [at(1),at(2),at(3),at(4)]
+}
 function cancelGesture(){
+  if(gesture)emoteSound?.pause()
   gesture=''
+  emoteMouth=0
+  lookHead=null
 }
 function gestureAim({drive,head}){
+  if(head.some(Boolean))lookHead=null
+  else if(lookHead&&!gesture)return lookHead
   if(!gesture)return head
   if(!actionAllowed()||!document.hasFocus()||document.hidden||drive.some(Boolean)||head.some(Boolean)||
     (demo?state.policy!=='walk':seated||liveMode())){
@@ -51,6 +107,7 @@ function gestureAim({drive,head}){
     return head
   }
   const elapsed=(demo?state.t:now()/1000)-gestureStart
+  if(emoteFrames[gesture])return emoteAim(elapsed)
   if(elapsed>=1.8){cancelGesture();return [0,0]}
   const wave=Math.sin(elapsed*4*Math.PI/1.8)*Math.sin(elapsed*Math.PI/1.8)
   if(gesture==='excited')return [.25*wave,-.5*wave,0,.2*wave]
@@ -69,7 +126,7 @@ function runSkill(name){
   if(!actionAllowed()||auto||gesture||now()<actionWait||(!demo&&liveMode()))return
   if(name!=='sit_toggle'&&(demo?state.policy==='sit':seated))return feedbackFor('Stand up first')
   if(!installed.has(name))return feedbackFor('Action unavailable · '+(skillLabels[name]||name))
-  if(demo&&emotions.includes(name))startGesture(name)
+  if(demo&&(emotions.includes(name)||emoteFrames[name]))startGesture(name)
   else if(demo)window.practice.action(name)
   else rpc('robot.do',{skill:name})
   actionWait=now()+450
@@ -77,7 +134,7 @@ function runSkill(name){
 function installSkills(names=skillNames){
   skillNames=names
   installed=new Set(names)
-  names=names.filter(name=>!Object.values(padSkills).includes(name)) // pad and keyboard have these
+  names=names.filter(name=>!Object.values(padSkills).includes(name)&&!emotes[name]) // pad, keyboard and Emotes have these
   const buttons=names.map(name=>{
     const button=document.createElement('button')
     button.dataset.skill=name
@@ -104,9 +161,9 @@ function clearAuto(){
   auto=''
 }
 function resetActions(){
-  gesture='';seated=null;auto='';feedback='';until=actionWait=turnUntil=kickAfter=mapTime=0
+  gesture='';setLooking(false);seated=null;auto='';feedback='';until=actionWait=turnUntil=kickAfter=mapTime=0
   setMapping(false)
-  installSkills(demo?Object.keys(skillLabels):[])
+  installSkills(demo?Object.keys({...skillLabels,...emotes}):[])
 }
 // The button records in the simulator. A robot records by itself (see README);
 // there is no request to start or stop it, so live mode only shows its grid.
@@ -121,6 +178,15 @@ function setMapping(on){
 }
 function bindActions(){
   resetActions()
+  $('emoteList').replaceChildren(...Object.entries({...emotes,...calls}).map(([name,label])=>{
+    const button=document.createElement('button')
+    button.dataset.emote=name
+    button.textContent=label
+    button.onclick=()=>runEmote(name)
+    return button
+  }))
+  $('look').onclick=()=>setLooking(!looking)
+  $('arena').onclick=$('video').onclick=lookTap
   for(const button of document.querySelectorAll('[data-mode]')){
     const name=button.dataset.mode
     button.onclick=()=>{
@@ -173,6 +239,11 @@ function updateActions(){
   for(const b of $('skills').children){
     b.disabled=!actionAllowed()||!!gesture||!!running||now()<actionWait||sitting&&b.dataset.skill!=='sit_toggle'
   }
+  for(const b of $('emoteList').children){
+    const name=b.dataset.emote
+    b.disabled=calls[name]?!demo&&!session?.ready:!installed.has(name)||!actionAllowed()||!!gesture||!!running||sitting||now()<actionWait
+  }
+  $('look').disabled=!actionAllowed()||!!running
   for(const b of document.querySelectorAll('[data-mode]')){
     const selected=b.dataset.mode===running
     b.setAttribute('aria-pressed',String(selected))
@@ -185,6 +256,7 @@ function updateActions(){
   const status=gesture?'Head gesture · Move a stick to cancel':paused||
     (running==='laser'&&demo?'Laser track on · Tap the floor to aim':
     running?modeLabels[running]+' on · Select again to stop':
+    looking&&actionAllowed()?'Tap the camera picture to look there':
     demo?posture||skillLabels[state.policy]||'Loading simulation…':
     !session?.ready?'Connect to a robot':armed?'Ready for actions':'Arm drive to use actions')
   show('activity',now()<until?feedback:status)

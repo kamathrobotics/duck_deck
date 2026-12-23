@@ -33,8 +33,9 @@ b,#motion,#legend,#note{font:13px monospace;color:#fff4da}
 #motion{bottom:94px}#legend span{color:#ff5476}#legend b,#note{color:#ffac52}#legend i{color:#42ebfc}
 footer{bottom:12px}#guide{font-size:13px;line-height:1.7}
 @media(max-height:740px){details{padding:7px}.row{padding:3px 0}}
-#actions h3{margin:12px 0 6px;font:12px monospace;text-transform:uppercase;letter-spacing:1px;color:#b1bfce}
-#skills,#modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#actions .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}#skills,#modes{display:contents}
+/* Look at: the camera picture takes a tap. */
+.looking #arena,.looking #video{cursor:crosshair;border-color:var(--gold)}
 #actions button{font-size:13px;padding:8px 3px;min-height:39px;overflow-wrap:anywhere}
 #actions button[aria-pressed=true]{color:#111;background:var(--gold)}
 #activity,#mapStatus{display:block;color:#ffcd86;margin-top:8px;line-height:1.4;overflow-wrap:anywhere}
@@ -135,3 +136,5 @@ footer #vitals[hidden]+.brand{margin-left:auto}
 #arena[hidden],#video[hidden]{display:none}
 /* A quarter turn swaps the video's sides, so shrink it to stay in the same box. */
 #video[data-rotation="90"],#video[data-rotation="270"]{width:min(236px,18.4vw);aspect-ratio:420/640;top:8px;margin:62px 62px 0 0}
+#emoteList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#emoteList button{font-size:12px;padding:6px 2px;min-height:36px}

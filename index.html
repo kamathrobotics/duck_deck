@@ -15,15 +15,16 @@
 <div class="opts"><label><input id="cloud" type="checkbox" checked>ToF points</label><label><input id="rays" type="checkbox">Rays</label><label><input id="image" type="checkbox" checked>Camera</label><label><input id="floor" type="checkbox" checked>Grid</label></div>
 </details>
 <details open id="actions"><summary>Actions</summary>
-<div id="skills"></div>
-<h3>Autonomy</h3>
+<div class="grid"><div id="skills"></div>
+<button id="look" aria-pressed="false">Look at</button>
 <div id="modes">
 <button data-mode="explore">Explore</button><button data-mode="laser">Laser track</button>
 <button data-mode="soccer">Football</button><button id="mapToggle" aria-pressed="false">Mapping</button>
-</div>
+</div></div>
 <small id="activity" role="status">Loading simulation…</small>
 <small id="mapStatus" role="status"></small>
 </details>
+<details open id="emotes"><summary>Emotes</summary><div id="emoteList"></div></details>
 
 </aside>
 <div id="legend"><span>●</span> &lt;20 cm　<b>●</b> 20–35 cm　<i>●</i> ≥35 cm</div>
@@ -84,4 +85,4 @@
 </ul>
 </div>
 </dialog>
-<script src="physics.js"></script><script src="model.js"></script><script src="scene.js"></script><script src="actions.js"></script><script src="app.js"></script>
+<script src="physics.js"></script><script src="model.js"></script><script src="scene.js"></script><script src="emotions.js"></script><script src="actions.js"></script><script src="app.js"></script>

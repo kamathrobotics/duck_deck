@@ -6,12 +6,13 @@ from pathlib import Path
 root = Path(__file__).resolve().parent
 out = root / 'dist'
 out.mkdir(exist_ok=True)
-files = ['style.css', 'app.js', 'actions.js', 'scene.js', 'model.js', 'Anton.ttf',
+files = ['style.css', 'app.js', 'actions.js', 'emotions.js', 'scene.js', 'model.js', 'Anton.ttf',
          'LICENSE', 'NOTICE', 'OFL.txt', 'README.md']
 files += [p.name for p in root.glob('*-LICENSE')]
 files += [str(p.relative_to(root)) for p in (root / 'assets').glob('*.svg')]
+files += [str(p.relative_to(root)) for p in (root / 'assets' / 'emotions').glob('*.wav')]
 for name in files:
-    (out / name).parent.mkdir(exist_ok=True)
+    (out / name).parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root / name, out / name)
 
 # Split the large base64 strings at build time. Classic scripts execute in order.

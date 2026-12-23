@@ -8,4 +8,9 @@ Pollen Robotics Microduck meshes, including the indexed conversion in
 model.js, retain Creative Commons Attribution-NonCommercial-ShareAlike
 terms. Source and changes are described in README.md.
 https://github.com/pollen-robotics/microduck_rl/tree/badc4e7
+The emotions in emotions.js and assets/emotions come from the Microduck
+robot software (Apache-2.0), which takes them from
+https://github.com/pollen-robotics/microduck_emotions. The keyframes are
+repacked. greet.wav, coo.wav and alarm.wav are rendered with the robot's
+sounds tool. https://github.com/pollen-robotics/microduck
 See the accompanying license files and README.md for bundled components.
