@@ -97,10 +97,6 @@ const frustum=lines(cam,8,0xff983f,.58)
 const screen=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({side:T.DoubleSide,fog:false}))
 cam.add(screen)
 scene.add(eye)
-const driveImage=new T.Mesh(screen.geometry,new T.MeshBasicMaterial({side:T.DoubleSide,fog:false,transparent:true,depthTest:false,depthWrite:false}))
-eye.add(driveImage)
-driveImage.visible=false
-driveImage.renderOrder=100
 const preview=new T.CanvasTexture(el('arena')), live=new T.VideoTexture(el('video'))
 for(const tex of [preview,live]){tex.colorSpace=T.SRGBColorSpace;tex.center.set(.5,.5)}
 const defaults='left_hip_yaw left_hip_roll left_hip_pitch left_knee left_ankle neck_pitch head_pitch head_yaw head_roll mouth right_hip_yaw right_hip_roll right_hip_pitch right_knee right_ankle'.split(' ')
@@ -117,7 +113,7 @@ function update(s,model,frame,demo,turn=0){
   turning=Math.abs(turn)>.05
   canPush=demo&&!!s.joints
   if(!canPush)for(const m of markers)m.visible=false
-  scene.fog.density=following ? .095 : .36
+  scene.fog.density=.095
   surroundings.visible=demo&&!!s.joints
   window.floorOverlay.position(s.odom)
   base.visible=!!s.joints?.length
@@ -202,7 +198,6 @@ function behindDuck(yaw){
 function follow(on){
   following=on
   orbit.zoomToCursor=!on
-  el('plane').parentElement.style.display=on?'none':''
   el('follow').setAttribute('aria-pressed',String(on))
   el('follow').textContent=on?'Following ✓':'Follow'
   if(on)homePending=true
@@ -273,24 +268,6 @@ resize();addEventListener('resize',resize)
 renderer.setAnimationLoop(()=>{
   orbit.update()
   chase()
-  // Leave room for the video without changing the chase radius or pitch.
-  const shift=following&&base.visible&&cam.visible ? innerHeight*.18 : 0
-  if(shift)eye.setViewOffset(innerWidth,innerHeight,0,-shift,innerWidth,innerHeight)
-  else if(eye.view?.enabled)eye.clearViewOffset()
-  screen.visible=frustum.visible=!following
-  driveImage.visible=following&&base.visible&&cam.visible
-  // Keep the feed upright and stable as the head and depth readings change.
-  if(driveImage.visible){
-    const ratio=Math.abs(screen.scale.x/screen.scale.y)
-    const depth=eye.position.distanceTo(orbit.target)+Number(el('plane').value)
-    const units=2*depth*Math.tan(eye.fov*Math.PI/360)/innerHeight
-    if(driveImage.material.map!==screen.material.map){driveImage.material.map=screen.material.map;driveImage.material.needsUpdate=true}
-    // Short enough to end above the duck's head.
-    const width=Math.min(Math.max(240,innerWidth-600),innerHeight*.34*ratio)
-    const height=width/ratio
-    driveImage.position.set(0,(innerHeight/2+shift-82-height/2)*units,-depth)
-    driveImage.scale.set(width*units,height*units,1)
-  }
   if(cam.visible){
     const local=cam.worldToLocal(eye.position.clone())
     screen.scale.x=Math.abs(screen.scale.x)*(local.z>screen.position.z?-1:1)
