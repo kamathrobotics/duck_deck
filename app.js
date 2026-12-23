@@ -46,7 +46,7 @@ function render(){
 function flags(){
   return Object.entries({limp:'Limp',fallen:'Fallen',picked_up:'Picked up'}).filter(([k])=>state.safety?.[k]).map(([,label])=>label).join(' · ')
 }
-let stopped=false,mouth=0,light=false,triggerLocked=true
+let wasFallen=false,stopped=false,mouth=0,light=false,triggerLocked=true
 let simReady=false,simStopped=false
 let gaze=[0,0,0,0],bodyPose=[0,0] // pitch, yaw, neck, roll; height and lean
 function simulate(){
@@ -476,6 +476,9 @@ function tick(){
     if(t-lastHealth>5000)health={}
     if(session.dc?.bufferedAmount>4096)return reset('Connection too slow')
   }
+  // Rumble once when the duck falls.
+  if(state.safety?.fallen&&!wasFallen)p?.vibrationActuator?.playEffect('dual-rumble',{duration:400,strongMagnitude:1,weakMagnitude:.5}).catch(()=>{})
+  wasFallen=!!state.safety?.fallen
   if(armed&&(!ready()||t-lastTick>400||!document.hasFocus()))stop('Drive disarmed · Check link, focus and safety')
 
   lastTick=t
