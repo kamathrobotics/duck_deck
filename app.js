@@ -19,13 +19,15 @@ function render(){
   const s=state,h=health,b=h.battery,m=s.move?.applied
   const simulatedDepth=window.updateScene?.(s,model,now()-lastDepth<1200?latest:null,demo,command[2])
   if(simulatedDepth)depth(simulatedDepth)
-  show('power',fmt(b?.volts,2)+' V · '+fmt(b?.percent)+'%')
-  const meter=$('battery')
-  meter.value=b?.percent??0
+  // A session swaps the address box for the link status and battery.
+  $('host').hidden=!!session;$('batt').hidden=!session
+  $('connect').dataset.link=!session?'off':session.ready?'on':'wait'
+  show('power',fmt(b?.percent)+'%')
+  $('batt').querySelector('u').style.width=(b?.percent||0)+'%'
   // Each part turns red when it needs action.
   // ponytail: fixed limits, the robot reports none. Raise or lower them here.
   const bad=(id,on)=>$(id).classList.toggle('bad',!!on)
-  bad('power',b?.percent<=20);bad('battery',b?.percent<=20)
+  bad('batt',b?.percent<=20)
   show('healthy',h.healthy?'Healthy':h.degraded?'Degraded':h.healthy===false?'Unhealthy':'—')
   bad('healthy',h.healthy===false||h.degraded)
   show('cpuTemp',fmt(h.cpu_temp_c));bad('cpuTemp',h.cpu_temp_c>=75)

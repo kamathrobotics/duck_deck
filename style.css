@@ -9,7 +9,7 @@ header{top:12px;padding:7px 12px}
 strong{font:36px/1.1 Anton;transform:rotate(-2deg);color:var(--gold);text-shadow:1px 1px #ea267c,-1px -1px #37bcd2}
 strong i{font-style:normal;color:#ff2689;-webkit-text-stroke:.6px white}
 #status{background:#ed2779;color:white;padding:4px 8px;transform:skew(-6deg)}
-#host{margin-left:auto}
+#link{margin-left:auto}
 button,select,#host{color:white;background:#20262c;border:1px solid #404750;padding:8px 13px;border-radius:5px;font:600 14px system-ui}
 button,summary,label,input[type=range]{cursor:pointer}
 button:hover{border-color:var(--gold)}button:disabled{opacity:.42}
@@ -66,10 +66,6 @@ progress{accent-color:var(--gold);width:90%}
 @media(max-width:1120px){header button,#host{padding:6px}header{gap:5px}strong{font-size:27px}}
 aside:not(.right) .row{padding-block:3px}
 #status:empty{display:none}
-/* The logo file has wide empty margins; negative margins crop them. */
-.brand{display:flex;padding-left:10px;margin-left:auto;border-left:1px solid var(--line)}
-.brand img{width:188px;height:47px;margin:-7px -29px}
-@media(max-width:1150px){.brand img{width:140px;height:35px;margin:-5px -23px}.brand{padding-left:6px}}
 
 #padButtons{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:13px}
 #padButtons span{padding:8px 2px}
@@ -77,7 +73,7 @@ aside:not(.right) .row{padding-block:3px}
 #driveMode{display:flex;gap:4px;flex:none;font:600 12px system-ui}
 #driveMode span{padding:6px 8px;border:1px solid #29313a;border-radius:6px;opacity:.55}
 #driveMode [aria-current]{background:#ff7a2f;border-color:#ff7a2f;color:#111;opacity:1}
-@media(max-width:900px){#driveMode span:not([aria-current]){display:none}}
+@media(max-width:1150px){#driveMode span:not([aria-current]){display:none}}
 .pick{display:flex;gap:8px;margin-top:10px}.pick button{flex:1}
 .map{display:grid;grid-template-columns:1fr 1fr;gap:6px;list-style:none;padding:0;margin:10px 0}
 .for-deck .map{margin-top:6px}
@@ -86,19 +82,42 @@ aside:not(.right) .row{padding-block:3px}
 body[data-scheme=keyboard] .for-deck,body[data-scheme=deck] .for-keyboard{display:none}
 
 /* Fixed widths, so the footer does not move when the text changes. */
-#guide{flex:none;width:250px}
+#guide{flex:0 1 250px;min-width:0}
 #arm{width:100px;flex:none}
-#vitals{flex:none;width:265px;margin-left:auto;font:12px monospace;color:#fff4da;white-space:nowrap;overflow:hidden}
-#vitals>div{display:flex;align-items:center;gap:8px}#vitals meter{flex:1;width:auto;height:12px}
+#vitals{flex:none;width:165px;line-height:1.35;margin-left:auto;font:12px monospace;color:#fff4da;white-space:nowrap;overflow:hidden}
 #health{display:block;overflow:hidden;text-overflow:ellipsis}
-#vitals{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px}
-#vitals>div:first-child,#health{grid-column:1}
-#temps{grid-column:2;grid-row:1/3;display:flex;flex-direction:column;justify-content:center}
-#temps>span{display:flex;justify-content:flex-end;gap:4px}
+#temps{display:flex;justify-content:space-between;white-space:nowrap}
 #vitals{border-left:1px solid var(--line);padding-left:10px}
-#vitals .bad{background:#e0203a;color:#fff;border-radius:3px;padding:0 3px}
-#battery.bad::-webkit-meter-optimum-value,#battery.bad::-webkit-meter-suboptimum-value,#battery.bad::-webkit-meter-even-less-good-value{background:#e0203a}
-.brand{margin-left:0}
-@media(max-width:1150px){#guide{width:190px}#vitals{width:200px;font-size:11px}}
+#vitals .bad,#batt.bad{background:#e0203a;color:#fff;border-radius:3px;padding:0 3px}
+@media(max-width:1150px){#guide{width:190px}}
 .icon{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #full .leave,#full[aria-label^=Exit] .enter{display:none}#full[aria-label^=Exit] .leave{display:block}
+/* Same width with or without a robot, so the header does not move. */
+#link{display:flex;align-items:center;justify-content:flex-end;gap:10px;width:270px;flex:none}
+#batt{display:flex;align-items:center;gap:6px;font:600 13px system-ui;color:#fff4da;min-height:40px;background:#20262c;border:1px solid #404750;border-radius:8px;padding:0 12px}#batt[hidden]{display:none}
+#batt i{position:relative;width:28px;height:14px;border:1.5px solid currentColor;border-radius:3px;padding:1.5px}
+#batt i::after{content:'';position:absolute;right:-4px;top:3px;width:2px;height:6px;background:currentColor}
+#batt u{display:block;height:100%;background:currentColor}
+.brand{flex:none}
+@media(max-width:900px){#driveMode{display:none}}
+/* Link dot on the Connect button: pink off, gold linking, green connected. The dark ring keeps it clear on orange. */
+#status{display:none}
+#connect{display:flex;align-items:center;gap:8px}
+#connect::before{content:'';width:12px;height:12px;border-radius:50%;background:#ff2689;border:2px solid #101010}
+#connect[data-link=wait]::before{background:#ffd23f;animation:linking 1s infinite}
+#connect[data-link=on]::before{background:#35e07c}
+@keyframes linking{50%{opacity:.35}}
+/* One line, right-aligned against the logo divider. Narrow screens wrap it. */
+footer #vitals{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:375px;font-size:11px;white-space:nowrap}
+#vitals i{font-style:normal}#temps{gap:6px}
+@media(max-width:1000px){footer #vitals{flex-direction:column;align-items:flex-end;gap:0;width:165px}#vitals>i{display:none}}
+/* One divider style for health and logo: same line, height and 12px padding. The health line starts with it. */
+footer #vitals{border-left:0;padding-left:0}
+#health{flex:none;line-height:50px;border-left:1px solid var(--line);padding-left:12px}
+@media(max-width:1000px){footer #vitals{align-self:stretch;justify-content:center;border-left:1px solid var(--line);padding-left:12px}#health{line-height:inherit;border-left:0;padding-left:0}}
+/* Footer is as tall as the header (56px). The logo file has wide empty margins: crop them, then pad 16px all round. */
+footer{height:56px}
+.brand{display:flex;flex:none;align-self:stretch;align-items:center;padding-left:15px;margin-right:5px;border-left:1px solid var(--line)}
+.brand img{width:136px;height:34px;margin:-5.1px -22.8px -5.1px -23.4px}
+#health{line-height:34px}
+@media(max-width:1000px){#health{line-height:inherit}#vitals{line-height:1.15}}

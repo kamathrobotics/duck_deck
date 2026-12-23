@@ -8,15 +8,13 @@
 <canvas hidden id="arena" width="640" height="420"></canvas>
 <video hidden id="video" autoplay muted playsinline></video>
 <canvas id="world"></canvas>
-<header><strong>DUCK <i>DECK</i></strong><b id="status"></b>
-<input id="host" aria-label="Robot IP" placeholder="Robot IP"><button id="connect">Connect</button><button id="pad" aria-haspopup="dialog" aria-label="Controls" title="Controls"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M15 4v4M4 12h3M11 12h9M9 10v4M4 18h11M19 18h1M17 16v4"/></svg></button><button id="full" aria-label="Fullscreen" title="Fullscreen"><svg class="icon enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="icon leave" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></header>
+<header><strong>DUCK <i>DECK</i></strong>
+<div id="link"><input id="host" aria-label="Robot IP" placeholder="Robot IP"><button id="connect">Connect</button><b id="status"></b><span id="batt" title="Robot battery" hidden><i><u></u></i><span id="power"></span></span></div><button id="pad" aria-haspopup="dialog" aria-label="Controls" title="Controls"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M15 4v4M4 12h3M11 12h9M9 10v4M4 18h11M19 18h1M17 16v4"/></svg></button><button id="full" aria-label="Fullscreen" title="Fullscreen"><svg class="icon enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="icon leave" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></header>
 <aside>
 <details open><summary>View</summary><button id="follow" aria-pressed="false">Follow</button>
 <div class="opts"><label><input id="cloud" type="checkbox" checked>ToF points</label><label><input id="rays" type="checkbox" checked>Rays</label><label><input id="image" type="checkbox" checked>Camera</label><label><input id="floor" type="checkbox" checked>Grid</label></div>
 <label>Plane distance<input type="range" id="plane" min=".12" max="1.5" step=".01" value=".60"></label>
 </details>
-</aside>
-<aside class="right">
 <details open id="actions"><summary>Actions</summary>
 <div id="skills"></div>
 <h3>Autonomy</h3>
@@ -33,7 +31,7 @@
 <div id="motion"></div>
 <footer><button id="arm">Arm drive</button><div id="guide"><span id="controls">Head + Drive</span><br><span id="note">Loading simulation…</span></div>
 <select id="speed" aria-label="Drive speed"><option value=".25">25%</option><option value=".5">50%</option><option value="1">100%</option></select>
-<div id="driveMode" aria-label="Drive mode, select with the D-pad or arrow keys"><span data-pad="14">← Drive</span><span data-pad="12">↑ Head</span><span data-pad="13">↓ Body</span><span data-pad="15">→ Head + Drive</span></div><div id="vitals" aria-label="Power and health"><div><span id="power"></span><meter id="battery" low="31" high="31" optimum="90" max="100"></meter></div><span id="health"><span id="healthy"></span> · <span id="safety"></span></span><div id="temps"><span>Board <span id="cpuTemp"></span> °C</span><span>Motor <span id="motorTemp"></span> °C</span></div></div><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a>
+<div id="driveMode" aria-label="Drive mode, select with the D-pad or arrow keys"><span data-pad="14">← Drive</span><span data-pad="12">↑ Head</span><span data-pad="13">↓ Body</span><span data-pad="15">→ Head + Drive</span></div><div id="vitals" aria-label="Power and health"><span id="health"><span id="healthy"></span> · <span id="safety"></span></span><i>·</i><div id="temps"><span>Board <span id="cpuTemp"></span>°C</span><i>·</i><span>Motor <span id="motorTemp"></span>°C</span></div></div><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a>
 </footer>
 <dialog id="tester" aria-labelledby="testTitle">
 <div class="row"><summary id="testTitle">Controls</summary><form method="dialog"><button>Done</button></form></div>
