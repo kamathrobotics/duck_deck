@@ -132,6 +132,7 @@ function chooseMode(i){
   if(armed)move(zero())
   command=zero();cancelGesture();aim([0,0]);pose([0,0])
   stickMode=i
+  controller.lock() // held inputs act in the new mode only after a release
   feedbackFor(modes[i][0]+' mode')
 }
 // Keyboard twins of the pad buttons that run a skill.
