@@ -35,38 +35,54 @@
 <footer><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a><button id="arm">Arm drive</button><div id="guide"><span id="controls">Head + Drive</span><br><span id="note">Loading simulation…</span></div>
 <select id="speed" aria-label="Drive speed"><option value=".25">25%</option><option value=".5">50%</option><option value="1">100%</option></select>
 <div id="driveMode" aria-label="Drive mode, select with the D-pad or arrow keys"><span data-pad="14">← Drive</span><span data-pad="12">↑ Head</span><span data-pad="13">↓ Body</span><span data-pad="15">→ Head + Drive</span></div>
-<button id="stop">■ STOP · Space</button></footer>
+</footer>
 <dialog id="tester" aria-labelledby="testTitle">
 <div class="row"><summary id="testTitle">Controls</summary><form method="dialog"><button>Done</button></form></div>
-<div class="pick"><button data-scheme-pick="keyboard" aria-pressed="true">Keyboard</button><button data-scheme-pick="deck" aria-pressed="false">Steam Deck</button></div>
+<div class="pick"><button data-scheme-pick="keyboard" aria-pressed="true">Keyboard</button><button data-scheme-pick="deck" aria-pressed="false">Game Controller</button></div>
 <p>Drive stopped while this panel is open</p>
 <div class="for-keyboard">
 <ul class="map">
-<li><b>W / S</b> Walk</li><li><b>A / D</b> Strafe left / right</li>
-<li><b>Q / E</b> Turn left / right</li><li><b>I / K</b> Look up / down</li>
-<li><b>J / L</b> Look left / right</li><li><b>Shift</b> Hold to drive (robot)</li>
-<li><b>T</b> Sit / stand</li><li><b>G</b> Ground pick</li>
-<li><b>U / O</b> Kick left / right</li><li><b>X</b> Excited</li>
-<li><b>Y</b> Yes</li><li><b>N</b> No</li>
-<li><b>1</b> Beak + wheee</li><li><b>2</b> Beak + chirp</li>
-<li><b>F</b> Flashlight</li><li><b>P</b> Policy on/off</li>
-<li><b>H</b> Home pose</li><li><b>M</b> Motors on/off</li>
-<li><b>↑</b> Head mode</li><li><b>↓</b> Body mode (W/S A/D)</li>
-<li><b>←</b> Drive mode</li><li><b>→</b> Head + Drive</li>
-<li><b>Space / Esc</b> Stop</li><li><b>C</b> Follow camera</li>
+<li><b>W/S/A/D</b> Walk · strafe / turn</li>
+<li><b>I/K/J/L</b> Look / turn</li>
+<li><b>T</b> Sit / stand</li>
+<li><b>G</b> Ground pick</li>
+<li><b>F</b> Flashlight</li>
+<li><b>X</b> Excited</li>
+<li><b>Y</b> Yes</li>
+<li><b>N</b> No</li>
+<li><b>1</b> Beak + wheee</li>
+<li><b>2</b> Beak + chirp</li>
+<li><b>U</b> Kick left</li>
+<li><b>O</b> Kick right</li>
+<li><b>P / H</b> Policy · Home</li>
+<li><b>M</b> Motors</li>
+<li><b>↑</b> Head mode</li>
+<li><b>↓</b> Body mode</li>
+<li><b>←</b> Drive mode</li>
+<li><b>→</b> Head + Drive</li>
 </ul>
 </div>
 <div class="for-deck">
 <select id="device" aria-label="Input device"></select>
 <ul class="map">
-<li id="btn0"><b>A</b> Sit / stand</li><li id="btn1"><b>B</b> Ground pick</li>
-<li id="btn2"><b>X</b> Flashlight</li><li id="btn3"><b>Y</b> Excited</li>
-<li id="btn4"><b>L1</b> Yes</li><li id="btn5"><b>R1</b> No</li>
-<li><b>L2</b> Beak + wheee</li><li><b>R2</b> Beak + chirp</li>
-<li id="btn10"><b>L stick click</b> Kick left</li><li id="btn11"><b>R stick click</b> Kick right</li>
-<li id="btn9"><b>Start / R5</b> Policy on/off · hold: Home pose</li><li id="btn8"><b>Select / L5</b> Hold: Motors on/off</li>
-<li id="btn12"><b>D-pad ↑</b> Head mode</li><li id="btn13"><b>D-pad ↓</b> Body mode</li>
-<li id="btn14"><b>D-pad ←</b> Drive mode</li><li id="btn15"><b>D-pad →</b> Head + Drive</li>
+<li><b>LJoy</b> Walk · strafe / turn</li>
+<li><b>RJoy</b> Look / turn</li>
+<li id="btn0"><b>A</b> Sit / stand</li>
+<li id="btn1"><b>B</b> Ground pick</li>
+<li id="btn2"><b>X</b> Flashlight</li>
+<li id="btn3"><b>Y</b> Excited</li>
+<li id="btn4"><b>L1</b> Yes</li>
+<li id="btn5"><b>R1</b> No</li>
+<li><b>L2</b> Beak + wheee</li>
+<li><b>R2</b> Beak + chirp</li>
+<li id="btn10"><b>LJoy click</b> Kick left</li>
+<li id="btn11"><b>RJoy click</b> Kick right</li>
+<li id="btn9"><b>Start / R5</b> Policy · hold: Home</li>
+<li id="btn8"><b>Select / L5</b> hold: Motors</li>
+<li id="btn12"><b>D-pad ↑</b> Head mode</li>
+<li id="btn13"><b>D-pad ↓</b> Body mode</li>
+<li id="btn14"><b>D-pad ←</b> Drive mode</li>
+<li id="btn15"><b>D-pad →</b> Head + Drive</li>
 </ul>
 </div>
 </dialog>

@@ -14,7 +14,6 @@ button,select,#host{color:white;background:#20262c;border:1px solid #404750;padd
 button,summary,label,input[type=range]{cursor:pointer}
 button:hover{border-color:var(--gold)}button:disabled{opacity:.42}
 #connect,#arm{background:var(--gold);color:black}
-#stop{background:#e72665;font:bold 16px system-ui;padding:11px 20px}
 aside{top:80px;width:244px;bottom:91px;overflow:auto;right:auto;pointer-events:none;scrollbar-width:thin}
 details{margin-bottom:8px;pointer-events:auto}
 .right{left:auto;right:14px;width:275px}
@@ -58,7 +57,6 @@ input[type=checkbox]{width:18px;height:18px;margin:0 5px 0 0}
 #guide{min-width:0}
 #note,#controls{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #guide br{display:none}
-#stop{flex:none}
 #tester{color:white;border:1px solid var(--line);border-radius:18px;width:min(540px,94vw);padding:16px 22px}
 #tester::backdrop{background:#05080dc9}
 #tester p{margin:10px 0;color:#ffcd9b}

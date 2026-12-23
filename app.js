@@ -344,7 +344,6 @@ const controller=(()=>{
     document.body.dataset.scheme=name
     for(const b of document.querySelectorAll('[data-scheme-pick]'))
       b.setAttribute('aria-pressed',String(b.dataset.schemePick===name))
-    $('stop').textContent=name==='deck'?'■ STOP':'■ STOP · Space'
     installSkills()
   }
   for(const b of document.querySelectorAll('[data-scheme-pick]'))b.onclick=()=>{
@@ -403,12 +402,15 @@ const controller=(()=>{
 const pad=()=>controller.read()
 
 const held=k=>keys.has(k)
+// W A S D are LJoy and I J K L are RJoy: a held key is a full stick push.
+const stickKeys=['a','d','w','s','j','l','i','k']
 function input(p){
   const axis=i=>{
+    const key=held(stickKeys[2*i+1])-held(stickKeys[2*i])
+    if(key)return key
     const v=p?.axes[i]||0
     return Math.sign(v)*Math.max(0,Math.abs(v)-controller.zone())/(1-controller.zone())
   }
-  const keyboard=demo||held('shift')
   const [x,y,u,v]=[0,1,2,3].map(axis)
   let drive=zero(),head=[0,0,0,0],body=[0,0]
   if(stickMode===14)drive=[-y,-x,-u]
@@ -416,16 +418,6 @@ function input(p){
   if(stickMode===12)head=[y*.55,-x*1.1,-v*.55,u*.4]
   if(stickMode===13)body=[-y*(y>0?.025:.010),x*.2618]
   if(stickMode===13||stickMode===15)head=[v*.55,-u*1.1,0,0]
-  if(keyboard){
-    const forward=held('w')-held('s'),horizontal=held('a')-held('d')
-    // As on the pad: body mode crouches and leans, head mode holds still.
-    if(stickMode===13){
-      if(forward||horizontal)body=[forward*(forward<0?.025:.010),-horizontal*.2618]
-    }else if(stickMode!==12&&(forward||horizontal||held('q')||held('e')))
-      drive=[forward,horizontal,held('q')-held('e')]
-    head[0]=(held('k')-held('i'))*.55||head[0]
-    head[1]=(held('j')-held('l'))*1.1||head[1]
-  }
   // The robot pad's full-stick values ([pad_drive] in robotd.toml).
   if(demo)drive=[drive[0]*(drive[0]>0?.4:.3),drive[1]*.3,drive[2]]
   return {drive,head,body}
@@ -436,17 +428,12 @@ function ready(){
 $('arm').onclick=()=>{
   if(armed)return stop('Drive disarmed')
   if(controller.blocked(pad()))return show('note','Release all controls first')
-  if(!ready()||held('shift')||pad()?.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone()))return show('note','Release controls and check robot health')
-  stopped=false;armed=true;show('arm','Disarm');show('note',scheme==='deck'?'Armed · Sticks drive the robot':'Armed · Hold Shift to drive')
+  if(!ready()||stickKeys.some(held)||pad()?.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone()))return show('note','Release controls and check robot health')
+  stopped=false;armed=true;show('arm','Disarm');show('note',scheme==='deck'?'Armed · Sticks drive the robot':'Armed · Keys drive the robot')
 }
-$('stop').onclick=()=>stop(demo?'Stopped · Release controls':'Drive stopped · Disarmed',true)
 addEventListener('keydown',e=>{
   if($('tester').open)return
-  if(e.code==='Space'||e.key==='Escape'){
-    e.preventDefault();if(!e.repeat)$('stop').click();return
-  }
   if(e.target.matches('#host')||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
-  if(e.code==='KeyC')$('follow').click()
   if(e.code==='KeyF')flashlight()
   const power={KeyP:'policy',KeyM:'motors',KeyH:'home'}[e.code]
   if(power)return runPower(power,true)
@@ -498,8 +485,8 @@ function tick(){
     if(v.some(Boolean)||command.some(Boolean))move(v)
   }
   $('arm').hidden=$('speed').hidden=demo
-  show('controls',scheme==='deck'?'L '+left+'   ·   R '+right:
-    (demo?'':'Shift + ')+'W/S walk   ·   A/D strafe   ·   Q/E turn   ·   I/K J/L look')
+  const [lname,rname]=scheme==='deck'?['L','R']:['WASD','IJKL']
+  show('controls',lname+' '+left+'   ·   '+rname+' '+right)
   if(demo){
     const {drive,head,body}=input(p)
     if(!drive.some(Boolean)&&!head.some(Boolean)&&!body.some(Boolean))simStopped=false
