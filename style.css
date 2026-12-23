@@ -35,7 +35,6 @@ b,#motion,#legend,#note{font:13px monospace;color:#fff4da}
 footer{bottom:12px}#guide{font-size:13px;line-height:1.7}
 @media(max-height:740px){details{padding:7px}.row{padding:3px 0}}
 #actions h3{margin:12px 0 6px;font:12px monospace;text-transform:uppercase;letter-spacing:1px;color:#b1bfce}
-#robot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:5px}
 #skills,#modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 #actions button{font-size:13px;padding:8px 3px;min-height:39px;overflow-wrap:anywhere}
 #actions button[aria-pressed=true]{color:#111;background:var(--gold)}
@@ -86,4 +85,4 @@ aside:not(.right) .row{padding-block:3px}
 .map{display:grid;grid-template-columns:1fr 1fr;gap:6px;list-style:none;padding:0;margin:10px 0}
 .map li{background:#222933;border-radius:8px;padding:6px 10px;font-size:13px}
 .map b{margin-right:6px}
-body[data-scheme=keyboard] :is(.for-deck,#driveMode),body[data-scheme=deck] .for-keyboard{display:none}
+body[data-scheme=keyboard] .for-deck,body[data-scheme=deck] .for-keyboard{display:none}

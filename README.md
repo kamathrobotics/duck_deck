@@ -26,11 +26,11 @@ Tap the simulated duck while walking or standing to apply a brief physical torqu
 
 X on the gamepad, or F on the keyboard, toggles the light.
 
-**Policy** stands the robot up and switches the walking policy on or off. **Motors** off makes it sit first, then cuts torque. **Home pose** holds the standing pose with the policy off. On the gamepad, tap Start for Policy, hold Start 1.5 s for Home pose, and hold Select 2 s for Motors. Power off is not available.
+**Policy** stands the robot up and switches the walking policy on or off. **Motors** off makes it sit first, then cuts torque. **Home pose** holds the standing pose with the policy off. On the gamepad, tap Start for Policy, hold Start 1.5 s for Home pose, and hold Select 2 s for Motors. Every gamepad control has a keyboard key (T sit/stand, G ground pick, U/O kicks, X excited, Y yes, N no, 1/2 beak, F light, P policy, H home, M motors, arrows for the D-pad), listed under Controls, so none of them has an on-screen button. A Steam Deck sends L5 and R5 only if its Steam layout binds them to Select and Start. Power off is not available.
 
   In simulation, yes, no and excited are head gestures sent through the usual head controls.
 
-Choose a skill from Actions. With Steam Deck selected, the gamepad skills are not listed there. In simulation these run ONNX policies. On hardware, arm first and select an installed skill to send robot.do. The seat latch uses sit_toggle, with robot.policies reporting posture. Custom skills requiring additional parameters can be refused by the robot.
+Actions lists only the skills without a gamepad button. In simulation these run ONNX policies. On hardware, arm first and select an installed skill to send robot.do. The seat latch uses sit_toggle, with robot.policies reporting posture. Custom skills requiring additional parameters can be refused by the robot.
 
 - Mapping overlays the occupancy grid on the 3D floor. Teal cells are observed free space, orange cells are occupied and unknown cells are transparent. The overlay needs a localized pose and is independent of the Grid checkbox. On hardware the dashboard reads the existing mapd grid via map.status and map.grid. Turning it off on hardware does not erase or stop the robot's mapping.
 - Explore steers away from near ToF returns in simulation. It pauses on focus loss and resumes after refocusing, fall recovery or an automatic physics reset. Stop it by tapping Explore again, taking over with manual drive, pressing Stop or manually resetting the simulation. On hardware it switches robot.autonomous on, handing control to autod.
@@ -41,7 +41,7 @@ Tap the active mode again to turn it off. A live behavior starts from an armed s
 
 ## Steam Deck
 
-Controls switches between **Keyboard** and **Steam Deck**. Keyboard is the default and shows every action as an on-screen button. Steam Deck is the default on a Deck: Steam's browser, a 1280×800 Linux screen, or a connected Valve gamepad. Your choice is saved. Pick Steam Deck for any other gamepad.
+Controls switches between **Keyboard** and **Steam Deck**. Keyboard is the default. Steam Deck is the default on a Deck: Steam's browser, a 1280×800 Linux screen, or a connected Valve gamepad. Your choice is saved. Pick Steam Deck for any other gamepad.
 
 Open Controls, move a stick, and release all controls before tapping Done. On a Chrome Flatpak that cannot discover a pad, give Chrome read-only udev access with `flatpak override --user --filesystem=/run/udev:ro com.google.Chrome`, then fully exit and reopen Chrome. Use a Steam Input gamepad layout with your preferred trackpad and rear mouse bindings.
 
@@ -57,7 +57,7 @@ The mapping follows the [Microduck robot pad](https://github.com/pollen-robotics
 | D-pad up / down | Head mode / body mode |
 | D-pad left / right | Drive mode / Head + Drive mode (default) |
 
-With Steam Deck selected, actions on the gamepad have no on-screen button. Stop walking before using a skill. For live skills arm first. The gamepad has no stop button and no hold-to-drive button: once armed, the sticks drive the robot. Use STOP or Space to stop and disarm. The Deck’s three-dot Quick Access button stays with SteamOS. Only the selected standard controller drives Duck Deck. Recenter after connection, testing, Stop or focus loss. The browser cannot reserve inputs from other programs. A ROS 2 joy node may receive every press, even during diagnostics. Disable any competing robot command path before testing.
+Stop walking before using a skill. For live skills arm first. The gamepad has no stop button and no hold-to-drive button: once armed, the sticks drive the robot. Use STOP or Space to stop and disarm. The Deck’s three-dot Quick Access button stays with SteamOS. Only the selected standard controller drives Duck Deck. Recenter after connection, testing, Stop or focus loss. The browser cannot reserve inputs from other programs. A ROS 2 joy node may receive every press, even during diagnostics. Disable any competing robot command path before testing.
 
 1. Extract the whole ZIP locally and keep Steam running in Desktop Mode. Add your browser as a non-Steam game. In its Steam controller settings choose **Gamepad with Mouse Trackpad**. Fully quit the browser first, then launch it from Steam and open the extracted index.html. Use Fullscreen to maximize the viewer.
 2. Tap **Controls** before connecting to a robot. Press A with the page focused. Pick the controller if several appear. Press the buttons; each one lights up in the list. The stick dead zone is 10%. Opening this panel requests a stop and disarms drive. Release controls before closing and re-arm manually for live driving.

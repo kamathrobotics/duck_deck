@@ -46,7 +46,9 @@ function group(parent){
 function place(o,[p,[w,x,y,z]]){
   o.position.fromArray(p);o.quaternion.set(x,y,z,w).normalize()
 }
-const jawParts=[]
+// The mouth hinge in the head frame: the axis of the head's side bearing, along Y.
+const jaw=new T.Group(),hinge=[.0032,0,-.018]
+jaw.position.fromArray(hinge)
 const base=group(scene), joints={},sites={},geos={}
 const [tree,data]=duckModel
 function bytes(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer}
@@ -66,11 +68,15 @@ function build(n,parent){
       // The helper merges points on a 0.01 grid, so work in millimetres.
       geos[name]=toCreasedNormals(g.scale(1000,1000,1000),35*Math.PI/180).scale(.001,.001,.001)
     }
-    const color=new T.Color(...rgb).convertSRGBToLinear()
+    // Pollen's model has a lavender mouth lining; the real one is yellow like the soles.
+    const lining=name==='jaw_soft'||name==='soft_mouth_top'
+    const color=new T.Color(...(lining?[.957,.686,.137]:rgb)).convertSRGBToLinear()
     const mesh=new T.Mesh(geos[name],new T.MeshStandardMaterial({color,roughness:.58,metalness:.09}))
     robotMeshes.push(mesh)
     place(mesh,p);pivot.add(mesh)
-    if(name==='jaw'||name==='jaw_soft')jawParts.push([mesh,mesh.quaternion.clone()])
+    if(name==='jaw'||name==='jaw_soft'){
+      mesh.position.sub(jaw.position);jaw.add(mesh);pivot.add(jaw)
+    }
   }
   n.children.forEach(child=>build(child,pivot))
 }
@@ -125,10 +131,7 @@ function update(s,model,frame,demo,turn=0){
   if(!s.imu?.quat)base.rotation.set(0,0,heading)
   syncPosition(x,y)
   const names=model?.joint_names||defaults
-  for(const [part,rest] of jawParts){
-    part.quaternion.copy(rest)
-    part.rotateX(s.joints[names.indexOf('mouth')]||0)
-  }
+  jaw.rotation.y=s.joints[names.indexOf('mouth')]||0
   for(const [name,pivot] of Object.entries(joints))pivot.rotation.z=s.joints[names.indexOf(name)]||0
   if(demo){
     fromSite(tof,sites.tof)

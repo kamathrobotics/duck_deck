@@ -77,7 +77,7 @@ function runSkill(name){
 function installSkills(names=skillNames){
   skillNames=names
   installed=new Set(names)
-  if(scheme==='deck')names=names.filter(name=>!Object.values(padSkills).includes(name))
+  names=names.filter(name=>!Object.values(padSkills).includes(name)) // pad and keyboard have these
   const buttons=names.map(name=>{
     const button=document.createElement('button')
     button.dataset.skill=name
@@ -138,7 +138,6 @@ function bindActions(){
     }
   }
   $('mapToggle').onclick=()=>setMapping(!mapping)
-  for(const name of ['policy','motors','home'])$(name).onclick=()=>runPower(name,true)
 }
 window.simTap=point=>{
   if(!demo||!simReady)return
@@ -179,16 +178,10 @@ function updateActions(){
     b.setAttribute('aria-pressed',String(selected))
     b.disabled=!selected&&(!actionAllowed()||sitting||!!gesture||!!running)
   }
-  const known=demo?simReady:!!(session?.ready&&state.safety)
-  for(const [name,on] of [['policy',policyOn()],['motors',motorsOn()]]){
-    $(name).textContent=(name==='policy'?'Policy · ':'Motors · ')+(!known?'—':on?'On':'Off')
-    $(name).setAttribute('aria-pressed',String(known&&on))
-  }
-  for(const name of ['policy','motors','home'])$(name).disabled=!canPower(name)
   const paused=demo&&running==='explore'&&(!document.hasFocus()||document.hidden)?'Explore paused · Return to this window':
     demo&&running==='explore'&&state.safety?.fallen?'Explore paused · Recovering':''
   const posture={held:'Policy off',limp:'Motors off',fallen:'Fallen · Settling',stand:'Recovering balance',walk:'Tap the duck to tip it over',
-    sit:scheme==='deck'?'Seated · Press A to stand':'Seated · Select Sit / stand',rise:'Standing up'}[state.policy]
+    sit:scheme==='deck'?'Seated · Press A to stand':'Seated · Press T to stand',rise:'Standing up'}[state.policy]
   const status=gesture?'Head gesture · Move a stick to cancel':paused||
     (running==='laser'&&demo?'Laser track on · Tap the floor to aim':
     running?modeLabels[running]+' on · Select again to stop':

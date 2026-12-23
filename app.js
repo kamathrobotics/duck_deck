@@ -120,7 +120,7 @@ function sounds(l,r){
   wheee=left;chirp=right
 }
 function accessories(p){
-  const value=i=>Math.max(0,Math.min(1,p?.buttons[i]?.value??0))
+  const value=i=>held(i===6?'1':'2')?1:Math.max(0,Math.min(1,p?.buttons[i]?.value??0))
   const l=value(6),r=value(7),amount=Math.max(l,r)
   if(amount<.05)triggerLocked=false
   else if(!document.hasFocus()||document.hidden||(!demo&&stopped)||!(demo?simReady:ready()))triggerLocked=true
@@ -141,6 +141,13 @@ function chooseMode(i){
   stickMode=i
   controller.lock()
   feedbackFor(modes[i][0]+' mode · Release controls')
+}
+// Keyboard twins of the pad buttons that run a skill.
+const skillKeys={KeyT:0,KeyG:1,KeyX:3,KeyY:4,KeyN:5,KeyU:10,KeyO:11}
+function pressSkill(button,moving){
+  if(!demo&&!armed)feedbackFor('Arm drive first')
+  else if(moving||command.some(Boolean))feedbackFor('Stop walking first')
+  else runSkill(padSkills[button])
 }
 const mapped=[0,1,2,3,4,5,8,9,10,11,12,13,14,15]
 // Start: tap for policy, hold for home pose. Select: hold for motors.
@@ -171,12 +178,7 @@ function pollButtons(){
     if(direction)chooseMode(direction)
     else{
       const skill=fresh.find(i=>padSkills[i])
-      if(skill!==undefined){
-        if(!demo&&!armed)feedbackFor('Arm drive first')
-        else if(p.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone())||command.some(Boolean))
-          feedbackFor('Stop walking first')
-        else runSkill(padSkills[skill])
-      }
+      if(skill!==undefined)pressSkill(skill,p.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone()))
     }
   }
   pollHolds(down,blocked||!p)
@@ -331,7 +333,7 @@ const controller=(()=>{
   const dialog=$('tester'), select=$('device')
   let selected=null, signature='', waiting=false
   // Steam's own browser names itself. Desktop browsers on a Deck do not, so also
-  // accept its 1280×800 Linux screen, or a Valve gamepad once one reports in.
+  // accept its 1280×800 Linux screen, or any standard gamepad once one reports in.
   const ua=navigator.userAgent
   const onDeck=/Steam ?Deck|SteamGameOverlay|Valve Steam/i.test(ua)||
     /Linux x86_64/.test(ua)&&screen.width===1280&&screen.height===800
@@ -357,7 +359,7 @@ const controller=(()=>{
     try{pads=Array.from(navigator.getGamepads()).filter(p=>p&&p.connected!==false)}catch{}
     const supported=pads.filter(p=>p.mapping==='standard')
     if(scheme==='keyboard'){
-      if(saved||!supported.some(p=>/28de/i.test(p.id)))return
+      if(saved||!supported.length)return
       setScheme('deck')
     }
     if(selected&&!supported.some(x=>key(x)===selected)){
@@ -415,10 +417,11 @@ function input(p){
   if(stickMode===13)body=[-y*(y>0?.025:.010),x*.2618]
   if(stickMode===13||stickMode===15)head=[v*.55,-u*1.1,0,0]
   if(keyboard){
-    const down=(a,b)=>held(a)||(demo&&held(b))
-    const forward=down('w','arrowup')-down('s','arrowdown')
-    const horizontal=down('a','arrowleft')-down('d','arrowright')
-    if(forward||horizontal||held('q')||held('e'))
+    const forward=held('w')-held('s'),horizontal=held('a')-held('d')
+    // As on the pad: body mode crouches and leans, head mode holds still.
+    if(stickMode===13){
+      if(forward||horizontal)body=[forward*(forward<0?.025:.010),-horizontal*.2618]
+    }else if(stickMode!==12&&(forward||horizontal||held('q')||held('e')))
       drive=[forward,horizontal,held('q')-held('e')]
     head[0]=(held('k')-held('i'))*.55||head[0]
     head[1]=(held('j')-held('l'))*1.1||head[1]
@@ -442,13 +445,15 @@ addEventListener('keydown',e=>{
   if(e.code==='Space'||e.key==='Escape'){
     e.preventDefault();if(!e.repeat)$('stop').click();return
   }
-  if(e.target.matches('#host')||e.repeat)return
+  if(e.target.matches('#host')||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
   if(e.code==='KeyC')$('follow').click()
   if(e.code==='KeyF')flashlight()
-  // Steam's browser layout sends the D-pad as arrow keys: same drive modes.
+  const power={KeyP:'policy',KeyM:'motors',KeyH:'home'}[e.code]
+  if(power)return runPower(power,true)
+  if(e.code in skillKeys)return pressSkill(skillKeys[e.code])
+  // Arrow keys are the D-pad (Steam's browser layout sends it that way too).
   const dpad={ArrowUp:12,ArrowDown:13,ArrowLeft:14,ArrowRight:15}[e.key]
-  if(scheme==='deck'&&dpad){e.preventDefault();return chooseMode(dpad)}
-  if(demo&&e.key.startsWith('Arrow'))e.preventDefault()
+  if(dpad){e.preventDefault();return chooseMode(dpad)}
   keys.add(e.key.toLowerCase())
 })
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
