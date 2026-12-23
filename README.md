@@ -24,7 +24,11 @@ Mapping starts off. In simulation it records a 4 cm occupancy grid from simulate
 
 Tap the simulated duck while walking or standing to apply a brief physical torque to the trunk. Dragging or pinching controls the camera. The walker detects the fall, settles and runs the stand-up policy. If it cannot recover in six seconds, the simulation reports a reset. A tap never pushes a live robot.
 
-Flashlight toggles the light.  In simulation, yes, no and excited are head gestures sent through the usual head controls.
+X on the gamepad, or F on the keyboard, toggles the light.
+
+**Policy** stands the robot up and switches the walking policy on or off. **Motors** off makes it sit first, then cuts torque. **Home pose** holds the standing pose with the policy off. On the gamepad, tap Start for Policy, hold Start 1.5 s for Home pose, and hold Select 2 s for Motors. Power off is not available.
+
+  In simulation, yes, no and excited are head gestures sent through the usual head controls.
 
 Choose a skill from Actions. With Steam Deck selected, the gamepad skills are not listed there. In simulation these run ONNX policies. On hardware, arm first and select an installed skill to send robot.do. The seat latch uses sit_toggle, with robot.policies reporting posture. Custom skills requiring additional parameters can be refused by the robot.
 
@@ -88,10 +92,6 @@ Pollen Robotics Microduck meshes from microduck_rl revision badc4e7, src/mjlab_m
 To regenerate the bundles from this directory with the sibling microduck_rl checkout, run `npm install --no-save three@0.187.0 esbuild @mujoco/mujoco@3.11.0 onnxruntime-web@1.27.0` and `PATH="$PWD/node_modules/.bin:$PATH" sh build.sh`. Running the dashboard needs neither npm nor Python.
 
 ## Joint & IMU frames
-
-Select Joint frames, IMU frames or both under View to draw local +X (red), +Y (green) and +Z (blue) through the shell. Gold rings identify the head and trunk IMU mounts. Zoom in to separate nearby axes. These are mount orientations, not a second set of measured inertial readings.
-
-The 15 hinge frames use named live skeleton poses when available and otherwise use the alpha hierarchy with measured angles. The head IMU uses frames.head_imu when present. Its fallback and the trunk mount come from the alpha model. Frame locations can differ from the 14-hinge training mesh, including the jaw hinge. Rebuilding also requires the sibling microduck checkout. The frame data in model.js is extracted from microduck/kinematics/assets/alpha/robot_walk.xml under the Apache 2.0 license in MICRODUCK-LICENSE.
 
 ## Physics sources
 

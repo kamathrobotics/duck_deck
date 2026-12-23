@@ -34,14 +34,8 @@ b,#motion,#legend,#note{font:13px monospace;color:#fff4da}
 #motion{bottom:94px}#legend span{color:#ff5476}#legend b,#note{color:#ffac52}#legend i{color:#42ebfc}
 footer{bottom:12px}#guide{font-size:13px;line-height:1.7}
 @media(max-height:740px){details{padding:7px}.row{padding:3px 0}}
-.frame-toggle{margin:5px 0}
-#axisKey{font:12px monospace;margin:7px 0;color:#c5cfdb}
-#axisKey span{font-weight:bold}
-#axisKey span:first-child{color:#ff5050}
-#axisKey span:nth-child(2){color:#42ed86}
-#axisKey span:nth-child(3){color:#479fff}
-.imu-label{position:fixed;pointer-events:none;color:#ffdd85;background:#080e16de;border:1px solid #dcb15b;border-radius:4px;padding:2px 5px;font:11px monospace;transform:translateY(-50%)}
 #actions h3{margin:12px 0 6px;font:12px monospace;text-transform:uppercase;letter-spacing:1px;color:#b1bfce}
+#robot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:5px}
 #skills,#modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 #actions button{font-size:13px;padding:8px 3px;min-height:39px;overflow-wrap:anywhere}
 #actions button[aria-pressed=true]{color:#111;background:var(--gold)}
@@ -58,7 +52,7 @@ header{gap:8px}
 #pad{min-width:170px;color:#ffcfab}
 [data-scheme-pick][aria-pressed=true],#tester .on{background:var(--gold);color:#111}
 aside{overscroll-behavior:contain}
-.opts,.frame-toggle{margin:0;gap:4px}
+.opts{margin:0;gap:4px}
 .opts{margin-top:5px;row-gap:0}
 label{min-height:30px}
 input[type=checkbox]{width:18px;height:18px;margin:0 5px 0 0}

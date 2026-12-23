@@ -19,8 +19,8 @@ export function floorMap(scene){
   function set(grid,odom){
     const {width:w,height:h,cells,res_m,origin,pose}=grid
     clear()
-    if(!w||!h||cells?.length!==w*h||!origin||!(res_m>0))return 'No map cells yet'
-    if(!pose||!odom?.position||![pose.x,pose.y,pose.yaw,odom.yaw].every(Number.isFinite))return 'Waiting for map localization'
+    if(!w||!h||cells?.length!==w*h||!origin||!(res_m>0))return 'No map data yet'
+    if(!pose||!odom?.position||![pose.x,pose.y,pose.yaw,odom.yaw].every(Number.isFinite))return 'Waiting for robot position'
     // Anchor the map snapshot in odometry. Between snapshots only translate
     // by the duck's travel. Turning the duck must not rotate the floor.
     const angle=odom.yaw-pose.yaw
@@ -40,7 +40,7 @@ export function floorMap(scene){
     for(let i=0;i<cells.length;i++)pixels.set(cells[i]==='#'?occupied:cells[i]==='.'?free:unknown,i*4)
     material.map.needsUpdate=true
     position(odom)
-    return 'Floor map · teal clear · orange occupied'
+    return 'Floor map · Teal clear · Orange occupied'
   }
   return {clear,position,set}
 }

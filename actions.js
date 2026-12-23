@@ -1,6 +1,7 @@
 // Actions share labels across modes, never a transport. Only the simulator
 // accepts scene clicks. Head gestures use the same commands as the right stick.
 const skillLabels={sit_toggle:'Sit / stand',ground_pick:'Ground pick',kick_left:'Kick left',kick_right:'Kick right',roulade:'Forward roll',excited:'Excited',yes:'Yes',no:'No'}
+const modeLabels={explore:'Explore',laser:'Laser track',soccer:'Auto soccer'}
 const routes={explore:'robot.autonomous',laser:'robot.laserTrack',soccer:'robot.soccer'}
 let seated=null,auto='',mapTime=0,actionWait=0,turnUntil=0,kickAfter=0,feedback='',until=0
 function feedbackFor(msg){feedback=msg;until=performance.now()+2400}
@@ -8,6 +9,36 @@ let gesture='',gestureStart=0
 function toggleLight(){
   if(demo)light=!light
   else if(session?.ready)rpc('robot.flashlight',{toggle:true})
+}
+function flashlight(){
+  if(actionAllowed()&&!auto&&!gesture&&now()>=actionWait)toggleLight()
+}
+const motorsOn=()=>demo?state.policy!=='limp':!!state.safety&&!state.safety.limp
+const policyOn=()=>motorsOn()&&!['held','homing'].includes(state.policy)
+const isSeated=()=>demo?state.policy==='sit'||!!state.seated:seated===true
+function canPower(name){
+  if(demo&&!(simReady&&['walk','sit','held','limp'].includes(state.policy)))return false
+  if(!demo&&!(session?.ready&&state.safety))return false
+  if(name==='motors')return true
+  if(!motorsOn())return false
+  if(name==='policy'&&policyOn())return true
+  if(!demo&&(state.safety.fallen||state.safety.picked_up))return false
+  return name!=='home'||!isSeated()
+}
+// Policy on/off, motors on/off and home pose. `ask` confirms a click on a real robot;
+// a gamepad hold is its own confirmation.
+function runPower(name,ask){
+  if(!canPower(name))return feedbackFor('Not available now')
+  const off=name==='motors'?motorsOn():name==='policy'&&policyOn()
+  const label=name==='home'?'Home pose':(name==='motors'?'Motors ':'Policy ')+(off?'off':'on')
+  if(ask&&!demo&&!(name==='policy'&&off)&&!confirm(label+'? The robot will move. Keep the area clear.'))return
+  clearAuto()
+  if(armed)stop('Drive disarmed')
+  if(demo)window.practice.action(name==='home'?'home':name+(off?'_off':'_on'))
+  else if(name==='policy')rpc('robot.enable',{on:!off})
+  else if(name==='motors')rpc(off?'robot.rest':'robot.init')
+  else{if(policyOn())rpc('robot.enable',{on:false});rpc('robot.init')}
+  feedbackFor(label)
 }
 function cancelGesture(){
   gesture=''
@@ -37,7 +68,7 @@ let scheme='keyboard'
 function runSkill(name){
   if(!actionAllowed()||auto||gesture||now()<actionWait||(!demo&&liveMode()))return
   if(name!=='sit_toggle'&&(demo?state.policy==='sit':seated))return feedbackFor('Stand up first')
-  if(!installed.has(name))return feedbackFor('Skill unavailable · '+name)
+  if(!installed.has(name))return feedbackFor('Action unavailable · '+(skillLabels[name]||name))
   if(demo&&emotions.includes(name))startGesture(name)
   else if(demo)window.practice.action(name)
   else rpc('robot.do',{skill:name})
@@ -54,13 +85,6 @@ function installSkills(names=skillNames){
     button.onclick=()=>runSkill(name)
     return button
   })
-  const flashlight=document.createElement('button')
-  flashlight.dataset.extra='light'
-  flashlight.textContent='Flashlight'
-  flashlight.onclick=()=>{
-    if(actionAllowed()&&!auto&&!gesture&&now()>=actionWait)toggleLight()
-  }
-  buttons.push(flashlight)
   $('skills').replaceChildren(...buttons)
 }
 function actionAllowed(){
@@ -114,6 +138,7 @@ function bindActions(){
     }
   }
   $('mapToggle').onclick=()=>setMapping(!mapping)
+  for(const name of ['policy','motors','home'])$(name).onclick=()=>runPower(name,true)
 }
 window.simTap=point=>{
   if(!demo||!simReady)return
@@ -121,7 +146,7 @@ window.simTap=point=>{
   if(state.policy!=='walk')return
   if(auto!=='explore')clearAuto()
   window.practice.action('push')
-  feedbackFor('Push applied · Watch the recovery')
+  feedbackFor('Duck pushed')
 }
 function autonomousInput(){
   const {position:[x,y],yaw}=state.odom
@@ -154,11 +179,21 @@ function updateActions(){
     b.setAttribute('aria-pressed',String(selected))
     b.disabled=!selected&&(!actionAllowed()||sitting||!!gesture||!!running)
   }
-  const status=gesture?'Head gesture · Move a stick to cancel':demo&&running==='explore'&&(!document.hasFocus()||document.hidden)?'Explore paused · return to resume':
-    demo&&running==='explore'&&state.safety?.fallen?'Recovering · Explore will resume':
-    running==='laser'&&demo?'Tap the floor to move the red dot':running?(demo?'Active · ':'Onboard · ')+running+' · tap again to stop':
-    demo?({fallen:'Fallen · settling',stand:'Recovering balance',walk:'Tap the duck to tip it over',sit:scheme==='deck'?'Seated · A to stand':'Seated · Sit / stand to get up',rise:'Standing up'}[state.policy]||state.policy||'Loading policies…'):
-    !session?.ready?'Connect to a robot':armed?'Tap to run a behavior':'Arm drive to start a behavior'
+  const known=demo?simReady:!!(session?.ready&&state.safety)
+  for(const [name,on] of [['policy',policyOn()],['motors',motorsOn()]]){
+    $(name).textContent=(name==='policy'?'Policy · ':'Motors · ')+(!known?'—':on?'On':'Off')
+    $(name).setAttribute('aria-pressed',String(known&&on))
+  }
+  for(const name of ['policy','motors','home'])$(name).disabled=!canPower(name)
+  const paused=demo&&running==='explore'&&(!document.hasFocus()||document.hidden)?'Explore paused · Return to this window':
+    demo&&running==='explore'&&state.safety?.fallen?'Explore paused · Recovering':''
+  const posture={held:'Policy off',limp:'Motors off',fallen:'Fallen · Settling',stand:'Recovering balance',walk:'Tap the duck to tip it over',
+    sit:scheme==='deck'?'Seated · Press A to stand':'Seated · Select Sit / stand',rise:'Standing up'}[state.policy]
+  const status=gesture?'Head gesture · Move a stick to cancel':paused||
+    (running==='laser'&&demo?'Laser track on · Tap the floor to aim':
+    running?modeLabels[running]+' on · Select again to stop':
+    demo?posture||(skillLabels[state.policy]?skillLabels[state.policy]+' in progress':'Loading simulation…'):
+    !session?.ready?'Connect to a robot':armed?'Ready for actions':'Arm drive to use actions')
   show('activity',now()<until?feedback:status)
   $('mapToggle').disabled=demo?!simReady:!session?.ready
   if(mapping&&now()>mapTime){

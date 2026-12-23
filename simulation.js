@@ -51,7 +51,7 @@ function launch(){
   const url=URL.createObjectURL(new Blob([workerCode],{type:'text/javascript'}))
   worker=new Worker(url)
   URL.revokeObjectURL(url)
-  worker.onerror=e=>{error=e.message||'Unable to start MuJoCo worker'}
+  worker.onerror=e=>{error=e.message||'Simulation failed to start'}
   worker.onmessage=({data})=>{
     if(data.error){error=data.error;console.error(error);return}
     if(data.epoch!==epoch)return

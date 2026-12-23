@@ -24,12 +24,21 @@ async function boot({assets,course,startEpoch=0}){
   const obs=new Float32Array(61),head=new Float32Array(4)
   let mode='walk',tilt=0,steps=0,upright=0,due=performance.now()
   let requested='',elapsed=0,push=0,tipped=false,ball=false,resets=0
+  // 'held' is policy off with stiff motors, 'limp' is motors off.
+  let seated=false,resting=false,stance=null
   function enter(next){
     mode=next;elapsed=0;tipped=false;tilt=0
+    // ponytail: the sim pins a standing trunk while the policy is off. Open-loop home pose
+    // tips over in MuJoCo; drop this if the model learns to balance like the stiff robot.
+    stance=null
+    if(next==='held'&&!seated){
+      const [x,y,z]=data.qpos,[w,,,k]=data.qpos.subarray(3,7),half=Math.atan2(k,w)
+      stance=[x,y,z,Math.cos(half),0,0,Math.sin(half)]
+    }
     if(['sit','walk','stand'].includes(next))obs.fill(0,34,48)
   }
   function initialize(){
-    requested='';elapsed=push=0;ball=false;resets++
+    requested='';elapsed=push=0;ball=false;resets++;seated=resting=false
     mj.mj_resetData(model,data)
     data.qpos.set([0,0,.12,1,0,0,0,...home])
     data.ctrl.set(home)
@@ -41,10 +50,19 @@ async function boot({assets,course,startEpoch=0}){
     const pos=data.qpos,vel=data.qvel
     const event=requested
     requested=''
-    if(event==='stop'&&!['stand','fallen','sit','rise'].includes(mode))enter('walk')
+    if(event==='stop'&&!['stand','fallen','sit','rise','held','limp'].includes(mode))enter('walk')
+    const up=mode==='walk'||mode==='sit'
+    if(event==='policy_off'&&up){seated=mode==='sit';if(!seated)data.ctrl.set(home);enter('held')}
+    else if(event==='policy_on'&&mode==='held')enter(seated?'rise':obs[5]<-.85?'walk':'stand')
+    else if(event==='home'&&(up||mode==='held')&&!seated&&mode!=='sit'){data.ctrl.set(home);enter('held')}
+    else if(event==='motors_off'&&(up||mode==='held')){
+      // Sit first, then cut the motors.
+      if(mode==='held'&&seated)enter('limp')
+      else{resting=true;if(mode!=='sit')enter('sit')}
+    }else if(event==='motors_on'&&mode==='limp')enter('held')
     if(event==='sit_toggle'&&mode==='sit')enter('rise')
     else if(mode==='walk'&&event==='sit_toggle')enter('sit')
-    else if(mode==='walk'&&['kick_left','kick_right','ground_pick','roulade'].includes(event))enter(event)
+    else if(mode==='walk'&&!resting&&['kick_left','kick_right','ground_pick','roulade'].includes(event))enter(event)
     else if(event==='push'&&mode==='walk')push=20
     else if(event==='ball'){
       ball=true
@@ -63,7 +81,8 @@ async function boot({assets,course,startEpoch=0}){
       obs[20+i]=vel[6+i]
     }
     tilt=obs[5]>-.5?tilt+1:0
-    if(mode==='rise'&&elapsed>100)enter('walk')
+    if(mode==='rise'&&elapsed>100){seated=false;enter('walk')}
+    if(resting&&mode==='sit'&&elapsed>120){resting=false;seated=true;enter('limp')}
     if(mode==='ground_pick'&&elapsed>140)enter('walk')
     if(mode.startsWith('kick_')&&elapsed>25)enter('walk')
     if(mode==='roulade'){
@@ -77,7 +96,8 @@ async function boot({assets,course,startEpoch=0}){
       if(upright>=50){mode='walk';tilt=0}
       else if(++steps>300){initialize();return}
     }
-    if(mode!=='fallen'){
+    // 'limp' keeps the last seated target: the real rest pose is stable, and free joints here tip over.
+    if(!['fallen','held','limp'].includes(mode)){
       const policy=policies[mode==='rise'?'sit':mode]
       obs.fill(0,48)
       if(mode==='sit'&&elapsed>40)obs[48]=1
@@ -111,6 +131,7 @@ async function boot({assets,course,startEpoch=0}){
         push--
       }
       mj.mj_step(model,data)
+      if(stance){pos.set(stance);vel.fill(0,0,6)}
     }
   }
   function publish(){
@@ -120,7 +141,7 @@ async function boot({assets,course,startEpoch=0}){
     const c=Math.cos(yaw),s=Math.sin(yaw)
     const joints=Array.from(pos.subarray(7,21))
     joints.splice(9,0,0)
-    postMessage({epoch,state:{joints,policy:mode,safety:{fallen:mode==='fallen'||mode==='stand'},resets,ball:ball?Array.from(pos.subarray(21,24)):null,
+    postMessage({epoch,state:{joints,policy:mode,seated,safety:{fallen:mode==='fallen'||mode==='stand'||(mode==='held'&&!seated&&obs[5]>-.5),limp:mode==='limp'},resets,ball:ball?Array.from(pos.subarray(21,24)):null,
       imu:{quat,gyro:Array.from(data.sensordata.subarray(gyro,gyro+3))},
       odom:{position:Array.from(pos.subarray(0,3)),yaw},
       move:{applied:[vel[0]*c+vel[1]*s,vel[1]*c-vel[0]*s,vel[5]]},

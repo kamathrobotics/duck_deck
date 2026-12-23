@@ -3,6 +3,8 @@ const $ = id => document.getElementById(id)
 const show = (id,value) => $(id).textContent=value
 const now = () => performance.now()
 const fmt = (n,d=0) => Number.isFinite(n)?n.toFixed(d):'—'
+// Five columns for -0.00, so a minus sign never shifts the speed readout.
+const speed = n => (Number.isFinite(n)?n.toFixed(2).replace('-0.00','0.00'):'—').padStart(5,'\u00a0')
 const zero = () => [0,0,0]
 let session=null, demo=true, armed=false, command=zero(), state={}, health={}
 let lastState=-Infinity,lastHealth=-Infinity,lastDepth=-Infinity
@@ -39,10 +41,10 @@ function render(){
     ['Board / motor max',fmt(h.cpu_temp_c)+' / '+fmt(h.motors?.max_c)+' °C'],
     ['Safety',flags()|| (s.safety?'Upright':'—')]])
   $('health').title=h.reason||''
-  show('motion',m?(s.move.blocked?'Blocked · ':'')+'X '+fmt(m[0],2)+'  Y '+fmt(m[1],2)+' m/s  ↻ '+fmt(m[2],2)+' rad/s':'Waiting for robot state')
+  show('motion',m?(s.move.blocked?'Blocked · ':'')+'X '+speed(m[0])+'  Y '+speed(m[1])+' m/s  ↻ '+speed(m[2])+' rad/s':'Waiting for robot state')
 }
 function flags(){
-  return ['limp','fallen','picked_up'].filter(k=>state.safety?.[k]).join(' · ')
+  return Object.entries({limp:'Limp',fallen:'Fallen',picked_up:'Picked up'}).filter(([k])=>state.safety?.[k]).map(([,label])=>label).join(' · ')
 }
 let stopped=false,mouth=0,light=false,triggerLocked=true
 let simReady=false,simStopped=false
@@ -52,7 +54,7 @@ function simulate(){
   try{next=window.practice.step([...command,gaze[2],gaze[0],gaze[1],gaze[3],...bodyPose],document.hidden)}
   catch(e){show('note',e.message);simReady=false;state={};return}
   if(!next){simReady=false;state={};return}
-  if(!simReady)show('note','MuJoCo • C toggles Follow · Reset sim returns to the start')
+  if(!simReady)show('note','Simulation ready')
   simReady=true
   if(state.resets&&state.resets!==next.resets){
     // Simulation time restarts at zero. Never reuse a previous run's turn deadline.
@@ -133,14 +135,30 @@ const modes={
 }
 let stickMode=15
 function chooseMode(i){
-  if(auto||(!demo&&liveMode()))return feedbackFor('Stop autonomy before changing mode')
+  if(auto||(!demo&&liveMode()))return feedbackFor('Stop autonomy first')
   if(armed)move(zero())
   command=zero();cancelGesture();aim([0,0]);pose([0,0])
   stickMode=i
   controller.lock()
-  feedbackFor(modes[i][0]+' · Release controls')
+  feedbackFor(modes[i][0]+' mode · Release controls')
 }
-const mapped=[0,1,2,3,4,5,10,11,12,13,14,15]
+const mapped=[0,1,2,3,4,5,8,9,10,11,12,13,14,15]
+// Start: tap for policy, hold for home pose. Select: hold for motors.
+const holdMs={9:1500,8:2000},holds={}
+function pollHolds(down,blocked){
+  for(const i of [9,8]){
+    if(blocked){delete holds[i];continue}
+    if(!down.has(i)){
+      if(i===9&&Number.isFinite(holds[i]))runPower('policy')
+      delete holds[i];continue
+    }
+    holds[i]??=now()
+    const left=holdMs[i]-(now()-holds[i])
+    if(left<=0){holds[i]=Infinity;runPower(i===9?'home':'motors')}
+    else if(Number.isFinite(left)&&left<holdMs[i]-300)
+      feedbackFor((i===9?'Hold for home pose':'Hold for motors '+(motorsOn()?'off':'on'))+' · '+Math.ceil(left/1000))
+  }
+}
 let previousButtons=new Set()
 function pollButtons(){
   const p=pad()
@@ -148,18 +166,20 @@ function pollButtons(){
   const blocked=controller.blocked(p)
   if(!blocked&&p){
     const fresh=[...down].filter(i=>!previousButtons.has(i))
+    if(fresh.includes(2))flashlight()
     const direction=fresh.find(i=>modes[i])
     if(direction)chooseMode(direction)
     else{
       const skill=fresh.find(i=>padSkills[i])
       if(skill!==undefined){
-        if(!demo&&!armed)feedbackFor('Arm drive for skills')
+        if(!demo&&!armed)feedbackFor('Arm drive first')
         else if(p.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone())||command.some(Boolean))
-          feedbackFor('Center sticks and stop walking first')
+          feedbackFor('Stop walking first')
         else runSkill(padSkills[skill])
       }
     }
   }
+  pollHolds(down,blocked||!p)
   previousButtons=down
   requestAnimationFrame(pollButtons)
 }
@@ -192,9 +212,8 @@ function reset(reason,preview=false){
   simReady=false
   simStopped=true
   command=zero()
-  if(demo)show('note','Loading MuJoCo and walking policy…')
+  if(demo)show('note','Loading simulation…')
   show('demo',demo?'Reset sim':'Simulate')
-  $('enable').hidden=demo
   state={};health={};model=latest=null;rotate({})
   lastDepth=lastState=lastHealth=-Infinity
   $('video').srcObject=null
@@ -210,7 +229,7 @@ function receive(s,msg){
   const {method,params,id,result,error}=msg
   if(method==='robot.state'){
     state=params;lastState=now()
-    if(armed&&state.safety?.fallen)stop('Fall detected • Drive disarmed · Robot handles recovery')
+    if(armed&&state.safety?.fallen)stop('Drive disarmed · Robot fell')
     return
   }
   if(method==='tof.frame'){depth(params);return}
@@ -220,7 +239,8 @@ function receive(s,msg){
   s.pending.delete(id)
   const name=request.method
   if(error||result?.accepted===false){
-    const why=name+' • '+(error?.message||result?.reason||'refused')
+    const what={'robot.move':'Drive','robot.head':'Head','robot.pose':'Body','robot.do':'Action','robot.enable':'Policy','robot.init':'Motors','robot.rest':'Motors off','robot.autonomous':'Explore','robot.laserTrack':'Laser track','robot.soccer':'Auto soccer','tof.stream':'Depth sensor'}[name]||(name.startsWith('map.')?'Map':'Request')
+    const why=what+' refused · '+(error?.message||result?.reason||'No reason given')
     if(Object.values(routes).includes(name)){auto='';feedbackFor(why)}
     else if(name.startsWith('map.')){window.floorOverlay.clear();show('mapStatus',why)}
     else if(name==='tof.stream')feedbackFor(why)
@@ -233,19 +253,19 @@ function receive(s,msg){
     installSkills(list)
   }
   if(name==='map.grid')drawMap(result)
-  if(name==='map.status'&&result.unavailable&&mapping)show('mapStatus','Robot mapping is off. Press Explore, or set [map] enabled = true on the robot.')
-  if(name==='robot.do'){feedbackFor('Skill accepted');rpc('robot.policies')}
+  if(name==='map.status'&&result.unavailable&&mapping)show('mapStatus','Mapping is off · Press Explore')
+  if(name==='robot.do'){feedbackFor('Action started');rpc('robot.policies')}
   if(name==='robot.policies')seated=result.sitting??null
   if(name==='robot.model')model=result
   if(name==='robot.health'){health=result;lastHealth=now()}
   if(name==='tof.stream'&&result.unavailable)feedbackFor(result.unavailable)
   if(name==='media.video')rotate(result)
-  if(name==='robot.enable')show('note',result.reason||'Enable acknowledged')
+  if(name==='robot.enable')show('note',result.reason||'Policy updated')
 }
 $('connect').onclick=()=>{
   if(session)return reset('Disconnected')
   const host=$('host').value.trim()
-  if(!/^[a-z0-9._-]+$/i.test(host))return show('note','Enter a LAN hostname or IPv4 address')
+  if(!/^[a-z0-9._-]+$/i.test(host))return show('note','Enter the robot IP or hostname')
   reset('Connecting to '+host)
   let ws
   try{ws=new WebSocket('ws://'+host+':8443')}catch(e){return reset(e.message)}
@@ -254,7 +274,7 @@ $('connect').onclick=()=>{
   show('connect','Disconnect');show('status','LINKING')
   const fail=reason=>{if(session===s)reset(reason)}
   const send=data=>{if(session===s)ws.send(JSON.stringify(data))}
-  ws.onclose=()=>fail('Signalling closed • Check LAN address and mediad')
+  ws.onclose=()=>fail('Connection closed · Check the address and mediad')
   let queue=Promise.resolve()
   ws.onmessage=e=>{
     queue=queue.then(async()=>{
@@ -262,7 +282,7 @@ $('connect').onclick=()=>{
       const msg=JSON.parse(e.data)
       if(msg.type==='welcome')send({type:'list'})
       if(msg.type==='list'){
-        if(msg.producers?.length!==1)return fail('Expected one camera producer')
+        if(msg.producers?.length!==1)return fail('Robot camera not found')
         send({type:'startSession',peerId:msg.producers[0].id})
       }
       if(['error','sessionRejected','endSession'].includes(msg.type))return fail(msg.reason||msg.details||msg.type)
@@ -272,21 +292,21 @@ $('connect').onclick=()=>{
         pc.onicecandidate=({candidate})=>{
           if(candidate)send({type:'peer',sessionId:s.sid,ice:{candidate:candidate.candidate,sdpMLineIndex:candidate.sdpMLineIndex}})
         }
-        pc.onconnectionstatechange=()=>{if(['disconnected','failed'].includes(pc.connectionState))fail('WebRTC lost')}
+        pc.onconnectionstatechange=()=>{if(['disconnected','failed'].includes(pc.connectionState))fail('Connection lost')}
         pc.ontrack=({track})=>{
           if(session===s&&track.kind==='video')$('video').srcObject=new MediaStream([track])
         }
         pc.ondatachannel=({channel})=>{
           if(session!==s)return
           s.dc=channel
-          channel.onclose=()=>fail('Control channel closed')
+          channel.onclose=()=>fail('Connection lost')
           channel.onmessage=event=>{
             if(session!==s)return
-            try{receive(s,JSON.parse(event.data))}catch{fail('Invalid telemetry')}
+            try{receive(s,JSON.parse(event.data))}catch{fail('Invalid robot data')}
           }
           function start(){
             if(session!==s||s.ready)return
-            s.ready=true;show('status','LIVE');show('note','Connected • Drive disarmed')
+            s.ready=true;show('status','LIVE');show('note','Connected · Drive disarmed')
             rpc('robot.subscribe',{hz:10});rpc('robot.model');rpc('robot.skills');rpc('robot.policies');rpc('tof.stream');rpc('media.video');rpc('robot.health')
           }
           channel.onopen=start
@@ -304,11 +324,7 @@ $('connect').onclick=()=>{
     }).catch(e=>fail(e.message))
   }
 }
-$('demo').onclick=()=>reset('Loading MuJoCo…',true)
-$('enable').onclick=()=>{
-  stop()
-  if(confirm('Enable the robot? The robot may move. Ensure clear space and secure footing.'))rpc('robot.enable',{on:true})
-}
+$('demo').onclick=()=>reset('Loading simulation…',true)
 // Only use the browser's standard layout. Raw device axis order varies.
 const controller=(()=>{
   const zone=()=>.1 // stick dead zone
@@ -332,7 +348,7 @@ const controller=(()=>{
   for(const b of document.querySelectorAll('[data-scheme-pick]'))b.onclick=()=>{
     saved=b.dataset.schemePick
     try{localStorage.setItem('duck.scheme',saved)}catch{}
-    stop('Controls changed • Drive stopped',true)
+    stop('Drive stopped · Controls changed',true)
     setScheme(saved)
   }
   const key=p=>JSON.stringify([p.index,p.id])
@@ -347,13 +363,13 @@ const controller=(()=>{
     if(selected&&!supported.some(x=>key(x)===selected)){
       selected=null
       waiting=true
-      stop('Controller disconnected • Drive stopped',true)
+      stop('Drive stopped · Controller disconnected',true)
     }
     // Always have one selected. It still has to be released before it drives.
     if(!selected&&supported.length){
       selected=key(supported[0])
       waiting=true
-      if(armed)stop('Controller connected • Re-arm drive',true)
+      if(armed)stop('Controller connected · Arm drive again',true)
     }
     const p=supported.find(x=>key(x)===selected)
     if(dialog.open){
@@ -367,12 +383,12 @@ const controller=(()=>{
       for(const i of mapped)$('btn'+i).classList.toggle('on',!!p?.buttons[i]?.pressed)
     }
     if(waiting&&document.hasFocus()&&!document.hidden&&!dialog.open&&p&&!p.axes.slice(0,4).some(v=>Math.abs(v)>zone())&&
-      ![...mapped.filter(i=>i!==2),6,7].some(i=>p.buttons[i]?.pressed||p.buttons[i]?.value>.04))waiting=false
+      ![...mapped,6,7].some(i=>p.buttons[i]?.pressed||p.buttons[i]?.value>.04))waiting=false
     return p
   }
   select.onchange=()=>{selected=select.value;waiting=true}
   $('pad').onclick=()=>{
-    stop('Controller check • Drive stopped',true)
+    stop('Drive stopped · Controls open',true)
     waiting=true
     dialog.showModal()
   }
@@ -416,11 +432,11 @@ function ready(){
 }
 $('arm').onclick=()=>{
   if(armed)return stop('Drive disarmed')
-  if(controller.blocked(pad()))return show('note','Release controller inputs first')
-  if(!ready()||held('shift')||pad()?.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone()))return show('note','Release sticks / Shift and check robot health')
-  stopped=false;armed=true;show('arm','Disarm');show('note',scheme==='deck'?'Armed • Sticks drive the robot':'Armed • Hold Shift to drive')
+  if(controller.blocked(pad()))return show('note','Release all controls first')
+  if(!ready()||held('shift')||pad()?.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone()))return show('note','Release controls and check robot health')
+  stopped=false;armed=true;show('arm','Disarm');show('note',scheme==='deck'?'Armed · Sticks drive the robot':'Armed · Hold Shift to drive')
 }
-$('stop').onclick=()=>stop(demo?'Stopped • Release controls before driving again':'Drive stopped • Disarmed',true)
+$('stop').onclick=()=>stop(demo?'Stopped · Release controls':'Drive stopped · Disarmed',true)
 addEventListener('keydown',e=>{
   if($('tester').open)return
   if(e.code==='Space'||e.key==='Escape'){
@@ -428,6 +444,7 @@ addEventListener('keydown',e=>{
   }
   if(e.target.matches('#host')||e.repeat)return
   if(e.code==='KeyC')$('follow').click()
+  if(e.code==='KeyF')flashlight()
   // Steam's browser layout sends the D-pad as arrow keys: same drive modes.
   const dpad={ArrowUp:12,ArrowDown:13,ArrowLeft:14,ArrowRight:15}[e.key]
   if(scheme==='deck'&&dpad){e.preventDefault();return chooseMode(dpad)}
@@ -442,7 +459,7 @@ function loseInput(){
     command=zero();aim([0,0]);pose([0,0]);beak(0);sounds(0,0)
     return
   }
-  if(armed||demo||mouth)stop('Input lost • Disarmed')
+  if(armed||demo||mouth)stop('Drive disarmed · Input lost')
 }
 for(const event of ['blur','pagehide','gamepaddisconnected'])addEventListener(event,loseInput)
 document.onvisibilitychange=()=>{if(document.hidden)loseInput()}
@@ -462,14 +479,12 @@ function tick(){
     for(const [id,r] of session.pending)if(t-r.time>5000)session.pending.delete(id)
     if(t-lastState>850)state={}
     if(t-lastHealth>5000)health={}
-    if(session.dc?.bufferedAmount>4096)return reset('Control link congested')
+    if(session.dc?.bufferedAmount>4096)return reset('Connection too slow')
   }
-  if(armed&&(!ready()||t-lastTick>400||!document.hasFocus()))stop('Drive disarmed • Check link, focus and safety')
+  if(armed&&(!ready()||t-lastTick>400||!document.hasFocus()))stop('Drive disarmed · Check link, focus and safety')
 
   lastTick=t
-  $('enable').hidden=demo
   $('arm').disabled=!ready()
-  $('enable').disabled=!session?.ready||armed||!state.safety||state.safety.fallen||state.safety.picked_up
   if(armed){
     const {drive,head,body}=input(p)
     pose(body)

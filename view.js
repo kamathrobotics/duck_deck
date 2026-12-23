@@ -75,91 +75,6 @@ function build(n,parent){
   n.children.forEach(child=>build(child,pivot))
 }
 build(tree,base)
-// The visual mesh and the daemon's alpha kinematic tree differ. Use the
-// daemon's named trunk-relative transforms when supplied, never array order.
-const overlay=group(base),links=[],mounts=[]
-const axes=new T.AxesHelper(.025)
-axes.setColors(0xff5050,0x42ed86,0x479fff)
-Object.assign(axes.material,{depthTest:false,depthWrite:false,transparent:true,fog:false})
-axes.renderOrder=10
-const tip=new T.ConeGeometry(.0025,.006,8)
-const colors=[0xff5050,0x42ed86,0x479fff]
-const pointers=colors.map(color=>new T.MeshBasicMaterial({color,transparent:true,depthTest:false,depthWrite:false,fog:false}))
-function triad(parent){
-  parent.add(axes.clone())
-  for(let i=0;i<3;i++){
-    const arrow=new T.Mesh(tip,pointers[i])
-    arrow.position.setComponent(i,.025)
-    arrow.quaternion.setFromUnitVectors(arrow.up,arrow.position.clone().normalize())
-    arrow.renderOrder=11
-    parent.add(arrow)
-  }
-}
-function addFrames(node,parent){
-  const origin=group(overlay)
-  if(node.joint){
-    triad(origin)
-    links.push({origin,parent,node})
-  }
-  for(const [name,pose] of Object.entries(node.sites)){
-    const mount=group(overlay)
-    triad(mount)
-    mount.scale.setScalar(1.35)
-    const ring=new T.Mesh(new T.RingGeometry(.003,.0045,24),new T.MeshBasicMaterial({
-      color:0xffdd85,transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide
-    }))
-    ring.renderOrder=12
-    mount.add(ring)
-    const label=document.createElement('span')
-    label.className='imu-label'
-    label.hidden=true
-    label.textContent=name==='imu'?'Trunk IMU':'Head IMU'
-    el('world').after(label)
-    mounts.push({name,origin,mount,pose,ring,label})
-  }
-  node.children.forEach(child=>addFrames(child,origin))
-}
-addFrames(frameModel,null)
-function updateFrames(s,model,names){
-  const showJoints=el('jointFrames').checked
-  const showIMUs=el('imuFrames').checked
-  overlay.visible=showJoints||showIMUs
-  el('axisKey').hidden=!overlay.visible
-  if(!overlay.visible)return
-  const poses=new Map(model?.skeleton?.map((link,i)=>[link.name,s.skeleton?.[i]]))
-  for(const {origin,parent,node} of links){
-    origin.visible=showJoints
-    const live=poses.get(node.name)
-    if(live)place(origin,[live.pos,live.quat])
-    else{
-      place(origin,node.pose)
-      origin.rotateZ(s.joints[names.indexOf(node.joint)]||0)
-      origin.position.applyQuaternion(parent.quaternion).add(parent.position)
-      origin.quaternion.premultiply(parent.quaternion)
-    }
-  }
-  for(const {name,origin,mount,pose} of mounts){
-    mount.visible=showIMUs
-    const live=name==='imu_head'&&s.frames?.head_imu
-    if(live)place(mount,[live.pos,live.quat])
-    else{
-      place(mount,pose)
-      mount.position.applyQuaternion(origin.quaternion).add(origin.position)
-      mount.quaternion.premultiply(origin.quaternion)
-    }
-  }
-}
-function labelMounts(){
-  for(const {mount,label,ring,name} of mounts){
-    label.hidden=!base.visible||!overlay.visible||!mount.visible
-    if(label.hidden)continue
-    ring.quaternion.copy(mount.getWorldQuaternion(new T.Quaternion())).invert().multiply(eye.quaternion)
-    const p=mount.getWorldPosition(new V()).project(eye)
-    label.hidden=Math.abs(p.z)>1||Math.abs(p.x)>1||Math.abs(p.y)>1
-    label.style.left=((1+p.x)*innerWidth/2+(name==='imu'?-94:30))+'px'
-    label.style.top=((1-p.y)*innerHeight/2)+'px'
-  }
-}
 const tof=group(base),cam=group(base)
 const sensor=group(tof)
 const dots=new T.InstancedMesh(new T.SphereGeometry(.005,12,8),new T.MeshBasicMaterial({fog:false}),64)
@@ -210,7 +125,6 @@ function update(s,model,frame,demo,turn=0){
   if(!s.imu?.quat)base.rotation.set(0,0,heading)
   syncPosition(x,y)
   const names=model?.joint_names||defaults
-  updateFrames(s,model,names)
   for(const [part,rest] of jawParts){
     part.quaternion.copy(rest)
     part.rotateX(s.joints[names.indexOf('mouth')]||0)
@@ -379,7 +293,6 @@ renderer.setAnimationLoop(()=>{
     const local=cam.worldToLocal(eye.position.clone())
     screen.scale.x=Math.abs(screen.scale.x)*(local.z>screen.position.z?-1:1)
   }
-  labelMounts()
   renderer.render(scene,eye)
 })
 window.updateScene=update

@@ -13,29 +13,27 @@
 <aside>
 <details open><summary>View</summary><button id="follow" aria-pressed="false">Follow</button>
 <div class="opts"><label><input id="cloud" type="checkbox" checked>ToF points</label><label><input id="rays" type="checkbox" checked>Rays</label><label><input id="image" type="checkbox" checked>Camera</label><label><input id="floor" type="checkbox" checked>Grid</label></div>
-<label class="frame-toggle"><input id="jointFrames" type="checkbox">Joint frames</label>
-<label class="frame-toggle"><input id="imuFrames" type="checkbox">IMU frames</label>
-<div id="axisKey" hidden><span>X</span> <span>Y</span> <span>Z</span></div>
 <label>Plane distance<input type="range" id="plane" min=".12" max="1.5" step=".01" value=".60"></label>
 </details>
 <details open><summary>Power & health</summary><div id="power"></div><meter low="31" high="31" optimum="90" max="100"></meter><div id="health"></div></details>
 </aside>
 <aside class="right">
 <details open id="actions"><summary>Actions</summary>
+<div id="robot"><button id="policy" aria-pressed="false" disabled>Policy · —</button><button id="motors" aria-pressed="false" disabled>Motors · —</button><button id="home" disabled>Home pose</button></div>
 <div id="skills"></div>
 <h3>Autonomy</h3>
 <div id="modes">
 <button data-mode="explore">Explore</button><button data-mode="laser">Laser track</button>
 <button data-mode="soccer">Auto soccer</button><button id="mapToggle" aria-pressed="false">Mapping</button>
 </div>
-<small id="activity" role="status">Loading policies…</small>
+<small id="activity" role="status">Loading simulation…</small>
 <small id="mapStatus" role="status"></small>
 </details>
 
 </aside>
 <div id="legend"><span>●</span> &lt;20 cm　<b>●</b> 20–35 cm　<i>●</i> ≥35 cm</div>
 <div id="motion"></div>
-<footer><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a><button id="enable" disabled>Enable robot</button><button id="arm">Arm drive</button><div id="guide"><span id="controls">Head + Drive</span><br><span id="note">Loading MuJoCo and walking policy…</span></div>
+<footer><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a><button id="arm">Arm drive</button><div id="guide"><span id="controls">Head + Drive</span><br><span id="note">Loading simulation…</span></div>
 <select id="speed" aria-label="Drive speed"><option value=".25">25%</option><option value=".5">50%</option><option value="1">100%</option></select>
 <div id="driveMode" aria-label="Drive mode, select with the D-pad"><span data-pad="14">← Drive</span><span data-pad="12">↑ Head</span><span data-pad="13">↓ Body</span><span data-pad="15">→ Head + Drive</span></div>
 <button id="stop">■ STOP · Space</button></footer>
@@ -49,6 +47,7 @@
 <li><b>Q / E</b> Turn left / right</li><li><b>I / K</b> Look up / down</li>
 <li><b>J / L</b> Look left / right</li><li><b>Shift</b> Hold to drive (robot)</li>
 <li><b>Space / Esc</b> Stop</li><li><b>C</b> Follow camera</li>
+<li><b>F</b> Flashlight</li>
 </ul>
 <p>Use the on-screen buttons for actions.</p>
 </div>
@@ -56,10 +55,11 @@
 <select id="device" aria-label="Input device"></select>
 <ul class="map">
 <li id="btn0"><b>A</b> Sit / stand</li><li id="btn1"><b>B</b> Ground pick</li>
-<li id="btn2"><b>X</b> Not used</li><li id="btn3"><b>Y</b> Excited</li>
+<li id="btn2"><b>X</b> Flashlight</li><li id="btn3"><b>Y</b> Excited</li>
 <li id="btn4"><b>L1</b> Yes</li><li id="btn5"><b>R1</b> No</li>
 <li><b>L2</b> Beak + wheee</li><li><b>R2</b> Beak + chirp</li>
 <li id="btn10"><b>L stick click</b> Kick left</li><li id="btn11"><b>R stick click</b> Kick right</li>
+<li id="btn9"><b>Start (R5)</b> Policy on/off · hold: Home pose</li><li id="btn8"><b>Select (L5)</b> Hold: Motors on/off</li>
 <li id="btn12"><b>D-pad ↑</b> Head mode</li><li id="btn13"><b>D-pad ↓</b> Body mode</li>
 <li id="btn14"><b>D-pad ←</b> Drive mode</li><li id="btn15"><b>D-pad →</b> Head + Drive</li>
 </ul>
