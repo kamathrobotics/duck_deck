@@ -1,7 +1,6 @@
-"""Build the static Workers site from the self-contained desktop release."""
+"""Build the static Workers site from the self-contained app."""
 import json
 import shutil
-import zipfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parent
@@ -33,13 +32,7 @@ for i, part in enumerate(parts):
     scripts += f'<script src="{name}"></script>'
 
 html = (root / 'index.html').read_text().replace('<script src="physics.js"></script>', scripts)
-# HTTPS hosting cannot rely on ws:// signaling to a private LAN address.
-html = html.replace('<input id="host"', '<a class="download" href="duck-deck.zip" download>Download for live drive</a><input hidden id="host"')
-html = html.replace('<button id="connect"', '<button hidden id="connect"')
 (out / 'index.html').write_text(html)
-with zipfile.ZipFile(out / 'duck-deck.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
-    for name in files + ['index.html', 'physics.js']:
-        archive.write(root / name, name)
 for path in out.rglob('*'):
     if path.stat().st_size > 25 * 1024**2:
         raise ValueError(f'Workers asset too large: {path}')

@@ -79,7 +79,6 @@ aside:not(.right) .row{padding-block:3px}
 .brand{display:flex;padding-right:10px;margin-right:2px;border-right:1px solid var(--line)}
 .brand img{width:220px;height:55px;margin:-8px -34px}
 #pad{min-width:0}
-.download{color:#ffbc91;text-decoration:none;font-weight:600;padding:10px}
 @media(max-width:1150px){.brand img{width:160px;height:40px;margin:-6px -26px}.brand{padding-right:6px}}
 
 #padButtons{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:13px}
