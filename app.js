@@ -215,7 +215,7 @@ function reset(reason,preview=false){
   simStopped=true
   command=zero()
   if(demo)show('note','Loading simulation…')
-  show('demo',demo?'Reset sim':'Simulate')
+  
   state={};health={};model=latest=null;rotate({})
   lastDepth=lastState=lastHealth=-Infinity
   $('video').srcObject=null
@@ -326,7 +326,6 @@ $('connect').onclick=()=>{
     }).catch(e=>fail(e.message))
   }
 }
-$('demo').onclick=()=>reset('Loading simulation…',true)
 // Only use the browser's standard layout. Raw device axis order varies.
 const controller=(()=>{
   const zone=()=>.1 // stick dead zone
@@ -463,7 +462,6 @@ let lastTick=now()
 function tick(){
   const t=now(),device=pad(),blocked=controller.blocked(device),p=blocked?null:device
   const [mode,left,right]=modes[stickMode]
-  show('pad',blocked?'Release inputs':'Controls')
   for(const el of $('driveMode').children){
     if(+el.dataset.pad===stickMode)el.setAttribute('aria-current','true')
     else el.removeAttribute('aria-current')

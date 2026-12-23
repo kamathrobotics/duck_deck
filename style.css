@@ -9,7 +9,7 @@ header{top:12px;padding:7px 12px}
 strong{font:26px Anton;transform:rotate(-2deg);color:var(--gold);text-shadow:1px 1px #ea267c,-1px -1px #37bcd2}
 strong i{font-style:normal;color:#ff2689;-webkit-text-stroke:.6px white}
 #status{background:#ed2779;color:white;padding:4px 8px;transform:skew(-6deg)}
-#pad,#guide{margin-right:auto}
+#host{margin-left:auto}
 button,select,#host{color:white;background:#20262c;border:1px solid #404750;padding:8px 13px;border-radius:5px;font:600 14px system-ui}
 button,summary,label,input[type=range]{cursor:pointer}
 button:hover{border-color:var(--gold)}button:disabled{opacity:.42}
@@ -47,7 +47,6 @@ button,select,#host{border-radius:8px;min-height:40px}
 header{gap:8px}
 #host{width:clamp(150px,17vw,245px)}
 #status{border-radius:6px;transform:none;background:#482237;color:#ff93b9;padding:7px 10px}
-#pad{min-width:170px;color:#ffcfab}
 [data-scheme-pick][aria-pressed=true],#tester .on{background:var(--gold);color:#111}
 aside{overscroll-behavior:contain}
 .opts{margin:0;gap:4px}
@@ -64,13 +63,12 @@ input[type=checkbox]{width:18px;height:18px;margin:0 5px 0 0}
 #device{width:100%;display:block;height:28px;min-height:28px;padding:0 10px}
 output{font:14px monospace}
 progress{accent-color:var(--gold);width:90%}
-@media(max-width:1120px){header button,#host{padding:6px}header{gap:5px}#pad{min-width:0}strong{font-size:21px}}
+@media(max-width:1120px){header button,#host{padding:6px}header{gap:5px}strong{font-size:21px}}
 aside:not(.right) .row{padding-block:3px}
 #status:empty{display:none}
 /* The logo file has wide empty margins; negative margins crop them. */
 .brand{display:flex;padding-right:10px;margin-right:2px;border-right:1px solid var(--line)}
 .brand img{width:220px;height:55px;margin:-8px -34px}
-#pad{min-width:0}
 @media(max-width:1150px){.brand img{width:160px;height:40px;margin:-6px -26px}.brand{padding-right:6px}}
 
 #padButtons{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:13px}
