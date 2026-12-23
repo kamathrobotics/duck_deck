@@ -192,7 +192,7 @@ function updateActions(){
   const status=gesture?'Head gesture · Move a stick to cancel':paused||
     (running==='laser'&&demo?'Laser track on · Tap the floor to aim':
     running?modeLabels[running]+' on · Select again to stop':
-    demo?posture||(skillLabels[state.policy]?skillLabels[state.policy]+' in progress':'Loading simulation…'):
+    demo?posture||skillLabels[state.policy]||'Loading simulation…':
     !session?.ready?'Connect to a robot':armed?'Ready for actions':'Arm drive to use actions')
   show('activity',now()<until?feedback:status)
   $('mapToggle').disabled=demo?!simReady:!session?.ready
