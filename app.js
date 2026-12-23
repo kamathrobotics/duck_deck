@@ -322,7 +322,10 @@ $('connect').onclick=()=>{
 // Only use the browser's standard layout. Raw device axis order varies.
 // Remapping translates the input where it is read, so the rest of the app only sees default controls.
 // As in games: a used input is refused, and an action can be left unbound to free its input.
-const keyName=c=>c===''?'—':({ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'})[c]||c.replace(/^(Key|Digit)/,'')
+const keyNames={'':'—',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',
+  Backslash:'\\',IntlBackslash:'§',BracketLeft:'[',BracketRight:']',Backquote:'`',Minus:'-',Equal:'=',ShiftLeft:'L Shift',ShiftRight:'R Shift',
+  CapsLock:'Caps',ContextMenu:'Menu'}
+const keyName=c=>keyNames[c]||c.replace(/^(Key|Digit)/,'').replace(/^Numpad/,'Num ')
 const remap=(()=>{
   const codes=['KeyW','KeyS','KeyA','KeyD','KeyI','KeyK','KeyJ','KeyL','KeyT','KeyG','KeyF','KeyX','KeyY','KeyN','Digit1','Digit2','KeyU','KeyO','KeyP','KeyH','KeyM','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
   const names=['A','B','X','Y','L1','R1','L2','R2','Select / L5','Start / R5','LJoy click','RJoy click','D-pad ↑','D-pad ↓','D-pad ←','D-pad →']
@@ -337,6 +340,8 @@ const remap=(()=>{
     if(unique(codes.map(c=>s.keys[c]??c)))keys=s.keys
     if(s.pad.length===16&&unique(s.pad))pad=s.pad
     if(s.sticks.length===2&&unique(s.sticks))sticks=s.sticks
+    // Stop, Policy and Motors must always have an input.
+    if(['Space','KeyP','KeyM'].some(c=>!key(c))||pad[8]<0||pad[9]<0)defaults()
   }catch{}
   const save=()=>{try{localStorage.setItem('duck.map',JSON.stringify({keys,pad,sticks}))}catch{}}
   return {
@@ -383,6 +388,9 @@ const binder=(()=>{
   }
   function unbind(){
     const [kind,...b]=parts(pending.li)
+    // These stop the robot or cut its power: they can move, never be empty.
+    if(['keys Space','keys KeyP','keys KeyM','button 9','button 8'].includes(pending.li.dataset.bind))
+      return cancel(title(pending.li)+' cannot be unbound')
     if(kind==='keys')for(const c of b)remap.setKey(c,'')
     else kind==='button'?remap.setButton(+b[0],-1):remap.setStick(+b[0],-1)
     cancel(title(pending.li)+' is unbound')
@@ -396,7 +404,7 @@ const binder=(()=>{
   return {
     cancel,
     key(e){
-      if(!pending||parts(pending.li)[0]!=='keys')return
+      if(!pending||parts(pending.li)[0]!=='keys'||e.ctrlKey||e.metaKey||e.altKey)return
       e.preventDefault()
       if(e.code==='Escape')return cancel()
       if(e.code==='Backspace'||e.code==='Delete')return unbind()
@@ -541,14 +549,16 @@ addEventListener('keydown',e=>{
   if(code==='Space'){
     e.preventDefault();if(!e.repeat)stop(demo?'Stopped':'Drive stopped · Disarmed',true);return
   }
-  if(!code||e.target.matches('#host')||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
+  if(!code||e.target.matches('#host')||e.ctrlKey||e.metaKey||e.altKey)return
+  e.preventDefault() // a mapped key must not also click the focused button
+  if(e.repeat)return
   if(code==='KeyF')return flashlight()
   const power={KeyP:'policy',KeyM:'motors',KeyH:'home'}[code]
   if(power)return runPower(power,true)
   if(code in skillKeys)return pressSkill(skillKeys[code])
   // Arrow keys are the D-pad (Steam's browser layout sends it that way too).
   const dpad={ArrowUp:12,ArrowDown:13,ArrowLeft:14,ArrowRight:15}[code]
-  if(dpad){e.preventDefault();return chooseMode(dpad)}
+  if(dpad)return chooseMode(dpad)
   keys.add(heldName(code))
 })
 addEventListener('keyup',e=>{const code=remap.logical(e.code||e.key);if(code)keys.delete(heldName(code))})
@@ -596,7 +606,7 @@ function tick(){
   }
   $('arm').hidden=$('speed').hidden=demo
   const [lname,rname]=scheme==='deck'?[remap.stick(0)[0],remap.stick(1)[0]]:
-    [['KeyW','KeyA','KeyS','KeyD'],['KeyI','KeyJ','KeyK','KeyL']].map(g=>g.map(c=>keyName(remap.key(c))).join(''))
+    [['KeyW','KeyA','KeyS','KeyD'],['KeyI','KeyJ','KeyK','KeyL']].map(g=>g.map(c=>keyName(remap.key(c))).join('').replace(/^—+$/,'—'))
   show('controls',lname+' '+left+'   ·   '+rname+' '+right)
   if(demo){
     const {drive,head,body}=input(p)
