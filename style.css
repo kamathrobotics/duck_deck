@@ -70,26 +70,21 @@ input[type=checkbox]{width:18px;height:18px;margin:0 5px 0 0}
 #tester::backdrop{background:#05080dc9}
 #tester p{margin:10px 0;color:#ffcd9b}
 #device{width:100%}
-#tester #hint{color:#bac6d4;min-height:40px}
-.pair{display:flex;text-align:center;gap:10px}
-.pair>div{flex:1;background:#222933;border-radius:10px;padding:12px 4px}
-.stick{display:grid;place-items:center;margin:6px auto;width:88px;height:88px;border:1px solid #53606d;border-radius:50%;background:linear-gradient(90deg,transparent 49%,#424953 50%,transparent 51%),linear-gradient(transparent 49%,#424953 50%,transparent 51%),#11151b}
-.stick i{background:var(--gold);width:16px;height:16px;border-radius:50%}
 output{font:14px monospace}
 progress{accent-color:var(--gold);width:90%}
-#zone{width:55%}
 @media(max-width:1120px){header button,#host{padding:6px}header{gap:5px}#pad{min-width:0}strong{font-size:21px}}
 aside:not(.right) .row{padding-block:3px}
 #status:empty{display:none}
-.brand{display:flex;padding-right:12px;margin-right:4px;border-right:1px solid var(--line)}
-.brand img{width:128px;height:32px}
+/* The logo file has wide empty margins; negative margins crop them. */
+.brand{display:flex;padding-right:10px;margin-right:2px;border-right:1px solid var(--line)}
+.brand img{width:220px;height:55px;margin:-8px -34px}
 #pad{min-width:0}
 .download{color:#ffbc91;text-decoration:none;font-weight:600;padding:10px}
-@media(max-width:1150px){.brand img{width:96px;height:24px}.brand{padding-right:5px}}
+@media(max-width:1150px){.brand img{width:160px;height:40px;margin:-6px -26px}.brand{padding-right:6px}}
 
 #padButtons{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:13px}
 #padButtons span{padding:8px 2px}
-@media(max-height:700px){#tester{padding:8px 16px}#tester p{margin:4px 0}.stick{margin:3px auto}}
+@media(max-height:700px){#tester{padding:8px 16px}#tester p{margin:4px 0}}
 #driveMode{display:flex;gap:4px;flex:none;font:600 12px system-ui}
 #driveMode span{padding:6px 8px;border:1px solid #29313a;border-radius:6px;opacity:.55}
 #driveMode [aria-current]{background:#ff7a2f;border-color:#ff7a2f;color:#111;opacity:1}

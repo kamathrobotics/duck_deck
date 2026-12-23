@@ -53,6 +53,7 @@
 <p>Use the on-screen buttons for actions.</p>
 </div>
 <div class="for-deck">
+<select id="device" aria-label="Input device"></select>
 <ul class="map">
 <li id="btn0"><b>A</b> Sit / stand</li><li id="btn1"><b>B</b> Ground pick</li>
 <li id="btn2"><b>X</b> Not used</li><li id="btn3"><b>Y</b> Excited</li>
@@ -62,15 +63,6 @@
 <li id="btn12"><b>D-pad ↑</b> Head mode</li><li id="btn13"><b>D-pad ↓</b> Body mode</li>
 <li id="btn14"><b>D-pad ←</b> Drive mode</li><li id="btn15"><b>D-pad →</b> Head + Drive</li>
 </ul>
-<select id="device" aria-label="Input device"></select>
-<p id="hint"></p>
-<div class="pair">
-<div><span id="leftLabel"></span><div class="stick"><i id="dot0"></i></div><output id="xy0"></output>
-<p>L2 wheee · <output id="level0"></output></p><progress id="bar0" max="100"></progress></div>
-<div><span id="rightLabel"></span><div class="stick"><i id="dot1"></i></div><output id="xy1"></output>
-<p>R2 chirp · <output id="level1"></output></p><progress id="bar1" max="100"></progress></div>
-</div>
-<label>Stick dead zone <output id="percent"></output><input id="zone" type="range" min="5" max="35" value="15"></label>
 </div>
 </dialog>
 <script src="physics.js"></script><script src="model.js"></script><script src="scene.js"></script><script src="actions.js"></script><script src="app.js"></script>

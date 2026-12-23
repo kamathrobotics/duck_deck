@@ -127,8 +127,7 @@ const path=require('node:path')
     await p.waitForFunction(()=>!triggerLocked)
     await p.evaluate(()=>mockPad.buttons[7]={value:.6})
     await p.waitForFunction(()=>mouth===.6&&voices[1])
-    await p.waitForTimeout(200)
-    assert(await p.evaluate(()=>state.joints[9]>.3))
+    await p.waitForFunction(()=>state.joints?.[9]>.3)
     await p.evaluate(()=>{mockPad.buttons=[]})
     await p.waitForFunction(()=>mouth===0&&!voices[1])
     async function tapButton(i){
@@ -141,13 +140,17 @@ const path=require('node:path')
       await tapButton(i)
       await p.waitForSelector('#driveMode [data-pad="'+i+'"][aria-current]')
     }
+    for(const [k,i] of [['ArrowUp',12],['ArrowDown',13],['ArrowLeft',14],['ArrowRight',15]]){
+      await p.keyboard.press(k)
+      await p.waitForSelector('#driveMode [data-pad="'+i+'"][aria-current]')
+    }
     await p.click('#pad')
     await p.evaluate(()=>{
       mockPad.axes=[0,-1,.7,0]
       mockPad.buttons[5]={pressed:true}
       mockPad.buttons[7]={value:.65}
     })
-    await p.waitForFunction(()=>$('bar1').value===65&&$('btn5').classList.contains('on'))
+    await p.waitForFunction(()=>$('btn5').classList.contains('on'))
     await p.click('#tester form button')
     await p.waitForTimeout(300)
     assert(await p.evaluate(()=>controller.blocked(pad())&&command.every(x=>!x)&&!mouth))

@@ -311,15 +311,9 @@ $('enable').onclick=()=>{
 }
 // Only use the browser's standard layout. Raw device axis order varies.
 const controller=(()=>{
-  const dialog=$('tester'), select=$('device'), slider=$('zone')
-  let selected=null, signature='', waiting=false, error=''
-  try{slider.value=localStorage.getItem('duck.deadzone')||15}catch{}
-  function zone(){return Number(slider.value)/100}
-  slider.oninput=()=>{
-    show('percent',slider.value+'%')
-    try{localStorage.setItem('duck.deadzone',slider.value)}catch{}
-  }
-  slider.oninput()
+  const zone=()=>.1 // stick dead zone
+  const dialog=$('tester'), select=$('device')
+  let selected=null, signature='', waiting=false
   // Steam's own browser names itself. Desktop browsers on a Deck do not, so also
   // accept its 1280×800 Linux screen, or a Valve gamepad once one reports in.
   const ua=navigator.userAgent
@@ -344,8 +338,7 @@ const controller=(()=>{
   const key=p=>JSON.stringify([p.index,p.id])
   function read(){
     let pads=[]
-    try{pads=Array.from(navigator.getGamepads()).filter(p=>p&&p.connected!==false);error=''}
-    catch{error='Gamepad access unavailable. Try a local file or localhost in Chrome or Edge.'}
+    try{pads=Array.from(navigator.getGamepads()).filter(p=>p&&p.connected!==false)}catch{}
     const supported=pads.filter(p=>p.mapping==='standard')
     if(scheme==='keyboard'){
       if(saved||!supported.some(p=>/28de/i.test(p.id)))return
@@ -368,17 +361,6 @@ const controller=(()=>{
         signature=ids
         select.replaceChildren(new Option('Select a controller',''),...supported.map((x,i)=>new Option((i+1)+' · '+x.id,key(x))))
         select.value=selected||''
-      }
-      show('hint',error||(p?'Check both sticks and triggers. Release all controls before closing.':
-        supported.length?'Select a controller above to test it.':pads.length?'Unknown layout. Use Steam Input’s Gamepad template.':
-        'Move a stick here. On Deck, check Steam’s Gamepad layout and Chrome Flatpak access to /run/udev.'))
-      for(let i=0;i<2;i++){
-        const [x,y]=[0,1].map(j=>p?.axes[i*2+j]||0)
-        $('dot'+i).style.transform='translate('+x*46+'px,'+y*46+'px)'
-        show('xy'+i,[x,y].map(v=>Math.round(v*100)).join(' / '))
-        const v=Math.round(100*(p?.buttons[i+6]?.value||0))
-        $('bar'+i).value=v
-        show('level'+i,v+'%')
       }
       for(const i of mapped)$('btn'+i).classList.toggle('on',!!p?.buttons[i]?.pressed)
     }
@@ -444,6 +426,9 @@ addEventListener('keydown',e=>{
   }
   if(e.target.matches('#host')||e.repeat)return
   if(e.code==='KeyC')$('follow').click()
+  // Steam's browser layout sends the D-pad as arrow keys: same drive modes.
+  const dpad={ArrowUp:12,ArrowDown:13,ArrowLeft:14,ArrowRight:15}[e.key]
+  if(scheme==='deck'&&dpad){e.preventDefault();return chooseMode(dpad)}
   if(demo&&e.key.startsWith('Arrow'))e.preventDefault()
   keys.add(e.key.toLowerCase())
 })
@@ -465,8 +450,6 @@ function tick(){
   const t=now(),device=pad(),blocked=controller.blocked(device),p=blocked?null:device
   const [mode,left,right]=modes[stickMode]
   show('pad',blocked?'Release inputs':'Controls')
-  show('leftLabel','Left · '+left)
-  show('rightLabel','Right · '+right)
   for(const el of $('driveMode').children){
     if(+el.dataset.pad===stickMode)el.setAttribute('aria-current','true')
     else el.removeAttribute('aria-current')
