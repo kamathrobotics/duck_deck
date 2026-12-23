@@ -132,8 +132,7 @@ function chooseMode(i){
   if(armed)move(zero())
   command=zero();cancelGesture();aim([0,0]);pose([0,0])
   stickMode=i
-  controller.lock()
-  feedbackFor(modes[i][0]+' mode · Release controls')
+  feedbackFor(modes[i][0]+' mode')
 }
 // Keyboard twins of the pad buttons that run a skill.
 const skillKeys={KeyT:0,KeyG:1,KeyX:3,KeyY:4,KeyN:5,KeyU:10,KeyO:11}
@@ -428,7 +427,7 @@ const binder=(()=>{
   }
 })()
 const controller=(()=>{
-  const zone=()=>.1 // stick dead zone
+  const zone=()=>.2 // stick dead zone; worn Xbox sticks rest past .1
   const dialog=$('tester'), select=$('device')
   let selected=null, signature='', waiting=false
   // Steam's own browser names itself. Desktop browsers on a Deck do not, so also
@@ -495,7 +494,7 @@ const controller=(()=>{
     waiting=true
     dialog.showModal()
   }
-  dialog.onclose=()=>{binder.cancel();keys.clear();show('note',demo?'Release controls to resume':'Drive disarmed')}
+  dialog.onclose=()=>{binder.cancel();keys.clear();show('note',demo?'Stopped':'Drive disarmed')}
   setScheme(saved||(onDeck?'deck':'keyboard'))
   return {read,zone,lock:()=>{waiting=true},
     blocked:p=>dialog.open||document.hidden||!document.hasFocus()||!!(waiting&&p)}
@@ -529,7 +528,7 @@ function ready(){
 }
 $('arm').onclick=()=>{
   if(armed)return stop('Drive disarmed')
-  if(controller.blocked(pad()))return show('note','Release all controls first')
+  if(controller.blocked(pad()))return show('note','Center the sticks first')
   if(!ready()||stickKeys.some(held)||pad()?.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone()))return show('note','Check controls and health')
   stopped=false;armed=true;show('arm','Disarm');show('note',scheme==='deck'?'Armed · Sticks drive the robot':'Armed · Keys drive the robot')
 }
@@ -539,7 +538,7 @@ addEventListener('keydown',e=>{
   if($('tester').open)return binder.key(e)
   const code=remap.logical(e.code||e.key)
   if(code==='Space'){
-    e.preventDefault();if(!e.repeat)stop(demo?'Stopped · Release controls':'Drive stopped · Disarmed',true);return
+    e.preventDefault();if(!e.repeat)stop(demo?'Stopped':'Drive stopped · Disarmed',true);return
   }
   if(!code||e.target.matches('#host')||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
   if(code==='KeyF')return flashlight()
