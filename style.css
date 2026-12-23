@@ -56,8 +56,7 @@ header{gap:8px}
 #host{width:clamp(150px,17vw,245px)}
 #status{border-radius:6px;transform:none;background:#482237;color:#ff93b9;padding:7px 10px}
 #pad{min-width:170px;color:#ffcfab}
-#focusView[aria-pressed=true],#tester .on{background:var(--gold);color:#111}
-.focused aside{display:none}
+[data-scheme-pick][aria-pressed=true],#tester .on{background:var(--gold);color:#111}
 aside{overscroll-behavior:contain}
 .opts,.frame-toggle{margin:0;gap:4px}
 .opts{margin-top:5px;row-gap:0}
@@ -72,13 +71,12 @@ input[type=checkbox]{width:18px;height:18px;margin:0 5px 0 0}
 #tester p{margin:10px 0;color:#ffcd9b}
 #device{width:100%}
 #tester #hint{color:#bac6d4;min-height:40px}
-.pair,.buttons{display:flex;text-align:center;gap:10px}
-.pair>div,.buttons span{flex:1;background:#222933;border-radius:10px;padding:12px 4px}
-.stick{display:grid;place-items:center;margin:10px auto;width:110px;height:110px;border:1px solid #53606d;border-radius:50%;background:linear-gradient(90deg,transparent 49%,#424953 50%,transparent 51%),linear-gradient(transparent 49%,#424953 50%,transparent 51%),#11151b}
+.pair{display:flex;text-align:center;gap:10px}
+.pair>div{flex:1;background:#222933;border-radius:10px;padding:12px 4px}
+.stick{display:grid;place-items:center;margin:6px auto;width:88px;height:88px;border:1px solid #53606d;border-radius:50%;background:linear-gradient(90deg,transparent 49%,#424953 50%,transparent 51%),linear-gradient(transparent 49%,#424953 50%,transparent 51%),#11151b}
 .stick i{background:var(--gold);width:16px;height:16px;border-radius:50%}
 output{font:14px monospace}
 progress{accent-color:var(--gold);width:90%}
-.buttons{margin:12px 0}
 #zone{width:55%}
 @media(max-width:1120px){header button,#host{padding:6px}header{gap:5px}#pad{min-width:0}strong{font-size:21px}}
 aside:not(.right) .row{padding-block:3px}
@@ -92,3 +90,12 @@ aside:not(.right) .row{padding-block:3px}
 #padButtons{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:13px}
 #padButtons span{padding:8px 2px}
 @media(max-height:700px){#tester{padding:8px 16px}#tester p{margin:4px 0}.stick{margin:3px auto}}
+#driveMode{display:flex;gap:4px;flex:none;font:600 12px system-ui}
+#driveMode span{padding:6px 8px;border:1px solid #29313a;border-radius:6px;opacity:.55}
+#driveMode [aria-current]{background:#ff7a2f;border-color:#ff7a2f;color:#111;opacity:1}
+@media(max-width:900px){#driveMode span:not([aria-current]){display:none}}
+.pick{display:flex;gap:8px;margin-top:10px}.pick button{flex:1}
+.map{display:grid;grid-template-columns:1fr 1fr;gap:6px;list-style:none;padding:0;margin:10px 0}
+.map li{background:#222933;border-radius:8px;padding:6px 10px;font-size:13px}
+.map b{margin-right:6px}
+body[data-scheme=keyboard] :is(.for-deck,#driveMode),body[data-scheme=deck] .for-keyboard{display:none}

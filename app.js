@@ -3,7 +3,6 @@ const $ = id => document.getElementById(id)
 const show = (id,value) => $(id).textContent=value
 const now = () => performance.now()
 const fmt = (n,d=0) => Number.isFinite(n)?n.toFixed(d):'—'
-const degrees = r => r*180/Math.PI
 const zero = () => [0,0,0]
 let session=null, demo=true, armed=false, command=zero(), state={}, health={}
 let lastState=-Infinity,lastHealth=-Infinity,lastDepth=-Infinity
@@ -30,15 +29,8 @@ function depth({rows,cols,status,distance_mm}){
 }
 function render(){
   const s=state,h=health,b=h.battery,m=s.move?.applied
-  const [w,x,y,z]=s.imu?.quat||[]
-  const roll=Math.atan2(2*(w*x+y*z),1-2*(x*x+y*y))
-  const pitch=Math.asin(Math.max(-1,Math.min(1,2*(w*y-z*x))))
   const simulatedDepth=window.updateScene?.(s,model,now()-lastDepth<1200?latest:null,demo,command[2])
   if(simulatedDepth)depth(simulatedDepth)
-  rows('imu',[['Roll / pitch',fmt(degrees(roll),1)+'° / '+fmt(degrees(pitch),1)+'°'],
-    ['Gyro °/s',s.imu?.gyro.map(v=>fmt(degrees(v),1)).join('  ')||'—'],
-    ['Heading',fmt(degrees(s.odom?.yaw))+'°']])
-  rows('state',[['Policy',s.policy||'—'],['Loop',demo?'50 Hz policy':fmt(s.loop?.hz)+' Hz · '+(s.loop?.missed??'—')+' missed']])
   rows('power',[[fmt(b?.volts,2)+' V',fmt(b?.percent)+'%']])
   const meter=document.querySelector('meter')
   meter.value=b?.percent??0
@@ -52,12 +44,12 @@ function render(){
 function flags(){
   return ['limp','fallen','picked_up'].filter(k=>state.safety?.[k]).join(' · ')
 }
-let stopped=false,mouth=0,light=false,lightHeld=false,triggerLocked=true
+let stopped=false,mouth=0,light=false,triggerLocked=true
 let simReady=false,simStopped=false
-let gaze=[0,0] // pitch down, yaw left in radians
+let gaze=[0,0,0,0],bodyPose=[0,0] // pitch, yaw, neck, roll; height and lean
 function simulate(){
   let next
-  try{next=window.practice.step([...command,0,...gaze,0],document.hidden)}
+  try{next=window.practice.step([...command,gaze[2],gaze[0],gaze[1],gaze[3],...bodyPose],document.hidden)}
   catch(e){show('note',e.message);simReady=false;state={};return}
   if(!next){simReady=false;state={};return}
   if(!simReady)show('note','MuJoCo • C toggles Follow · Reset sim returns to the start')
@@ -86,65 +78,89 @@ function move([vx,vy,vyaw]){
 }
 function aim(next){
   const active=next.some(Boolean)||gaze.some(Boolean)
-  gaze=next
-  if(!demo&&active)rpc('robot.head',{neck_pitch:0,head_pitch:gaze[0],head_yaw:gaze[1],head_roll:0})
+  gaze=[next[0],next[1],next[2]||0,next[3]||0]
+  if(!demo&&active)rpc('robot.head',{neck_pitch:gaze[2],head_pitch:gaze[0],head_yaw:gaze[1],head_roll:gaze[3]})
+}
+function pose(next){
+  const active=next.some(Boolean)||bodyPose.some(Boolean)
+  bodyPose=next
+  if(!demo&&active)rpc('robot.pose',{z:next[0],roll:next[1],pitch:0})
 }
 function beak(open){
   if(!demo&&(mouth||open))rpc('robot.mouth',{open})
   mouth=open
 }
-function accessories(p,b){
-  const focus=document.hasFocus()&&!document.hidden
-  const trigger=p?.buttons[7]
-  const amount=trigger?.value??(trigger?.pressed?1:0)
+let wheee=false,chirp=false,audio
+const voices=[]
+// Synthesized preview. Pitch and volume follow the trigger travel.
+function voice(i,level){
+  let v=voices[i]
+  if(!level){v?.osc.stop();voices[i]=null;return}
+  audio??=new AudioContext()
+  if(audio.state==='suspended'&&navigator.userActivation?.hasBeenActive)audio.resume()
+  if(!v){
+    v=voices[i]={osc:audio.createOscillator(),gain:audio.createGain()}
+    v.osc.type=i?'square':'triangle';v.gain.gain.value=0
+    v.osc.connect(v.gain).connect(audio.destination);v.osc.start()
+  }
+  v.osc.frequency.setTargetAtTime((i?500:300)+(i?400:600)*level,audio.currentTime,.02)
+  v.gain.gain.setTargetAtTime((i?.04:.09)*level,audio.currentTime,.02)
+}
+function sounds(l,r){
+  const left=l>=.3,right=r>=.3
+  if(!demo){
+    // robot.sound has no level: the robot's voice is on or off.
+    if(left||wheee)rpc('robot.sound',{tag:'wheee',hold:left})
+    if(right&&!chirp)rpc('robot.sound',{tag:'chirp'})
+  }else if(window.AudioContext){
+    voice(0,l<.05?0:l);voice(1,r<.05?0:r)
+  }
+  wheee=left;chirp=right
+}
+function accessories(p){
+  const value=i=>Math.max(0,Math.min(1,p?.buttons[i]?.value??0))
+  const l=value(6),r=value(7),amount=Math.max(l,r)
   if(amount<.05)triggerLocked=false
-  if(amount>=.05&&(!focus||b||(!demo&&stopped)||!(demo?simReady:ready())))triggerLocked=true
-  beak(triggerLocked||amount<.05?0:Math.min(1,amount))
+  else if(!document.hasFocus()||document.hidden||(!demo&&stopped)||!(demo?simReady:ready()))triggerLocked=true
+  beak(triggerLocked||amount<.05?0:amount)
+  sounds(triggerLocked?0:l,triggerLocked?0:r)
 }
-// W3C standard mapping only. Leave Steam's system, rear and pointer controls alone.
-const bindings={
-  0:['A · Sit / stand','[data-skill="sit_toggle"]'],
-  1:['B · Stop','#stop'],
-  2:['X · Nod','[data-extra="nod"]'],
-  3:['Y · Shake head','[data-extra="shake"]'],
-  4:['L1 · Hold to drive'],5:['R1 · Light'],
-  10:['L3 · Follow','#follow'],11:['R3 · Focus','#focusView'],
-  12:['↑ Camera','#image'],13:['↓ 2D map','#mapToggle'],
-  14:['← ToF points','#cloud'],15:['→ Rays','#rays']
+const modes={
+  12:['Head','Look','Neck / roll'],
+  13:['Body','Height / lean','Look'],
+  14:['Drive','Walk / strafe','Turn'],
+  15:['Head + Drive','Walk / turn','Look']
 }
-const mapped=Object.keys(bindings).map(Number)
-for(const i of mapped){
-  const badge=document.createElement('span')
-  badge.id='btn'+i
-  badge.textContent=bindings[i][0]
-  $('padButtons').append(badge)
+let stickMode=15
+function chooseMode(i){
+  if(auto||(!demo&&liveMode()))return feedbackFor('Stop autonomy before changing mode')
+  if(armed)move(zero())
+  command=zero();cancelGesture();aim([0,0]);pose([0,0])
+  stickMode=i
+  controller.lock()
+  feedbackFor(modes[i][0]+' · Release controls')
 }
+const mapped=[0,1,2,3,4,5,10,11,12,13,14,15]
 let previousButtons=new Set()
 function pollButtons(){
   const p=pad()
   const down=new Set(mapped.filter(i=>p?.buttons[i]?.pressed))
   const blocked=controller.blocked(p)
-  if(down.has(1)){
-    if(!previousButtons.has(1)&&!$('tester').open)$('stop').click()
-  }else if(!blocked&&p){
-    for(const i of down){
-      if(previousButtons.has(i)||i===4)continue
-      if(i===5){toggleLight();continue}
-      if(i<4){
-        if(!demo&&(!armed||!down.has(4))){feedbackFor('Arm and hold L1 for skills');continue}
-        if(p.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone())||command.some(Boolean)){
-          feedbackFor('Release sticks and stop walking first');continue
-        }
+  if(!blocked&&p){
+    const fresh=[...down].filter(i=>!previousButtons.has(i))
+    const direction=fresh.find(i=>modes[i])
+    if(direction)chooseMode(direction)
+    else{
+      const skill=fresh.find(i=>padSkills[i])
+      if(skill!==undefined){
+        if(!demo&&!armed)feedbackFor('Arm drive for skills')
+        else if(p.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone())||command.some(Boolean))
+          feedbackFor('Center sticks and stop walking first')
+        else runSkill(padSkills[skill])
       }
-      const target=document.querySelector(bindings[i][1])
-      if(!target||target.disabled||(i===13&&$('mapOption').hidden)){
-        feedbackFor('Action unavailable');continue
-      }
-      target.click()
     }
   }
   previousButtons=down
-  lightHeld=down.has(5)
   requestAnimationFrame(pollButtons)
 }
 function stop(reason,explicit=false){
@@ -154,7 +170,7 @@ function stop(reason,explicit=false){
   if(explicit&&demo&&['kick_left','kick_right','ground_pick','roulade'].includes(state.policy))window.practice.action('stop')
   if(explicit)stopped=true
   triggerLocked=true
-  beak(0)
+  beak(0);sounds(0,0);pose([0,0])
   aim([0,0])
   if(demo){command=zero();simStopped=true}
   else if(armed||explicit){move(zero());rpc('robot.stop')}
@@ -208,7 +224,7 @@ function receive(s,msg){
     if(Object.values(routes).includes(name)){auto='';feedbackFor(why)}
     else if(name.startsWith('map.')){window.floorOverlay.clear();show('mapStatus',why)}
     else if(name==='tof.stream')feedbackFor(why)
-    else if(name==='robot.move'||name==='robot.head')stop(why)
+    else if(name==='robot.move'||name==='robot.head'||name==='robot.pose')stop(why)
     else show('note',why)
     return
   }
@@ -217,7 +233,7 @@ function receive(s,msg){
     installSkills(list)
   }
   if(name==='map.grid')drawMap(result)
-  if(name==='map.status'&&result.unavailable)show('mapStatus',result.unavailable)
+  if(name==='map.status'&&result.unavailable&&mapping)show('mapStatus','Robot mapping is off. Press Explore, or set [map] enabled = true on the robot.')
   if(name==='robot.do'){feedbackFor('Skill accepted');rpc('robot.policies')}
   if(name==='robot.policies')seated=result.sitting??null
   if(name==='robot.model')model=result
@@ -304,12 +320,37 @@ const controller=(()=>{
     try{localStorage.setItem('duck.deadzone',slider.value)}catch{}
   }
   slider.oninput()
+  // Steam's own browser names itself. Desktop browsers on a Deck do not, so also
+  // accept its 1280×800 Linux screen, or a Valve gamepad once one reports in.
+  const ua=navigator.userAgent
+  const onDeck=/Steam ?Deck|SteamGameOverlay|Valve Steam/i.test(ua)||
+    /Linux x86_64/.test(ua)&&screen.width===1280&&screen.height===800
+  let saved=null
+  try{saved=localStorage.getItem('duck.scheme')}catch{}
+  function setScheme(name){
+    scheme=name;selected=null;signature='';waiting=true
+    document.body.dataset.scheme=name
+    for(const b of document.querySelectorAll('[data-scheme-pick]'))
+      b.setAttribute('aria-pressed',String(b.dataset.schemePick===name))
+    $('stop').textContent=name==='deck'?'■ STOP':'■ STOP · Space'
+    installSkills()
+  }
+  for(const b of document.querySelectorAll('[data-scheme-pick]'))b.onclick=()=>{
+    saved=b.dataset.schemePick
+    try{localStorage.setItem('duck.scheme',saved)}catch{}
+    stop('Controls changed • Drive stopped',true)
+    setScheme(saved)
+  }
   const key=p=>JSON.stringify([p.index,p.id])
   function read(){
     let pads=[]
     try{pads=Array.from(navigator.getGamepads()).filter(p=>p&&p.connected!==false);error=''}
     catch{error='Gamepad access unavailable. Try a local file or localhost in Chrome or Edge.'}
     const supported=pads.filter(p=>p.mapping==='standard')
+    if(scheme==='keyboard'){
+      if(saved||!supported.some(p=>/28de/i.test(p.id)))return
+      setScheme('deck')
+    }
     if(selected===null&&supported.length){
       selected=key(supported[0])
       waiting=true
@@ -325,7 +366,7 @@ const controller=(()=>{
       const ids=JSON.stringify(supported.map(key))
       if(ids!==signature){
         signature=ids
-        select.replaceChildren(new Option('Keyboard only',''),...supported.map((x,i)=>new Option((i+1)+' · '+x.id,key(x))))
+        select.replaceChildren(new Option('Select a controller',''),...supported.map((x,i)=>new Option((i+1)+' · '+x.id,key(x))))
         select.value=selected||''
       }
       show('hint',error||(p?'Check both sticks and triggers. Release all controls before closing.':
@@ -342,7 +383,7 @@ const controller=(()=>{
       for(const i of mapped)$('btn'+i).classList.toggle('on',!!p?.buttons[i]?.pressed)
     }
     if(waiting&&document.hasFocus()&&!document.hidden&&!dialog.open&&p&&!p.axes.slice(0,4).some(v=>Math.abs(v)>zone())&&
-      ![...mapped,6,7].some(i=>p.buttons[i]?.pressed||p.buttons[i]?.value>.04))waiting=false
+      ![...mapped.filter(i=>i!==2),6,7].some(i=>p.buttons[i]?.pressed||p.buttons[i]?.value>.04))waiting=false
     return p
   }
   select.onchange=()=>{selected=select.value;waiting=true}
@@ -352,6 +393,7 @@ const controller=(()=>{
     dialog.showModal()
   }
   dialog.onclose=()=>{keys.clear();show('note',demo?'Release controls to resume':'Drive disarmed')}
+  setScheme(saved||(onDeck?'deck':'keyboard'))
   return {read,zone,lock:()=>{waiting=true},
     blocked:p=>dialog.open||document.hidden||!document.hasFocus()||!!(waiting&&p)}
 })()
@@ -364,22 +406,26 @@ function input(p){
     const v=p?.axes[i]||0
     return Math.sign(v)*Math.max(0,Math.abs(v)-controller.zone())/(1-controller.zone())
   }
-  const stick=demo||p?.buttons[4]?.pressed
   const keyboard=demo||held('shift')
-  const brake=Math.min(1,Math.max(0,p?.buttons[6]?.value??0))
-  const scale=drive=>drive.map(n=>n*(1-brake))
-  const pitch=(stick&&axis(3))||(keyboard&&(held('k')-held('i')))||0
-  const yaw=(stick&&-axis(2))||(keyboard&&(held('j')-held('l')))||0
-  const head=[pitch*.55,yaw*1.1]
-  if(demo){
-    const down=(a,b)=>held(a)||held(b)
-    const forward=down('w','arrowup')-down('s','arrowdown')||-axis(1)
-    const turn=down('a','arrowleft')-down('d','arrowright')||-axis(0)
-    return {drive:scale([forward*(forward>0 ? .25 : .20),0,turn]),head}
+  const [x,y,u,v]=[0,1,2,3].map(axis)
+  let drive=zero(),head=[0,0,0,0],body=[0,0]
+  if(stickMode===14)drive=[-y,-x,-u]
+  if(stickMode===15)drive=[-y,0,-x]
+  if(stickMode===12)head=[y*.55,-x*1.1,-v*.55,u*.4]
+  if(stickMode===13)body=[-y*(y>0?.025:.010),x*.2618]
+  if(stickMode===13||stickMode===15)head=[v*.55,-u*1.1,0,0]
+  if(keyboard){
+    const down=(a,b)=>held(a)||(demo&&held(b))
+    const forward=down('w','arrowup')-down('s','arrowdown')
+    const horizontal=down('a','arrowleft')-down('d','arrowright')
+    if(forward||horizontal||held('q')||held('e'))
+      drive=[forward,horizontal,held('q')-held('e')]
+    head[0]=(held('k')-held('i'))*.55||head[0]
+    head[1]=(held('j')-held('l'))*1.1||head[1]
   }
-  const drive=stick ? [-axis(1),0,-axis(0)] : keyboard ?
-    [held('w')-held('s'),held('a')-held('d'),held('q')-held('e')] : zero()
-  return {drive:scale(drive),head}
+  // The robot pad's full-stick values ([pad_drive] in robotd.toml).
+  if(demo)drive=[drive[0]*(drive[0]>0?.4:.3),drive[1]*.3,drive[2]]
+  return {drive,head,body}
 }
 function ready(){
   return demo||session?.ready&&now()-lastState<850&&now()-lastHealth<5000&&state.safety&&!flags()&&health.healthy&&!(health.battery?.percent<=15)
@@ -387,8 +433,8 @@ function ready(){
 $('arm').onclick=()=>{
   if(armed)return stop('Drive disarmed')
   if(controller.blocked(pad()))return show('note','Release controller inputs first')
-  if(!ready()||held('shift')||pad()?.buttons[4]?.pressed)return show('note','Release L1 / Shift and check robot health')
-  stopped=false;armed=true;show('arm','Disarm');show('note','Armed • Hold L1 or Shift to move')
+  if(!ready()||held('shift')||pad()?.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone()))return show('note','Release sticks / Shift and check robot health')
+  stopped=false;armed=true;show('arm','Disarm');show('note',scheme==='deck'?'Armed • Sticks drive the robot':'Armed • Hold Shift to drive')
 }
 $('stop').onclick=()=>stop(demo?'Stopped • Release controls before driving again':'Drive stopped • Disarmed',true)
 addEventListener('keydown',e=>{
@@ -406,7 +452,7 @@ function loseInput(){
   controller.lock()
   keys.clear()
   if(demo&&auto==='explore'){
-    command=zero();aim([0,0]);beak(0)
+    command=zero();aim([0,0]);pose([0,0]);beak(0);sounds(0,0)
     return
   }
   if(armed||demo||mouth)stop('Input lost • Disarmed')
@@ -417,10 +463,15 @@ setInterval(()=>{if(session?.ready){rpc('robot.health');rpc('robot.policies')}},
 let lastTick=now()
 function tick(){
   const t=now(),device=pad(),blocked=controller.blocked(device),p=blocked?null:device
-  const brake=Math.round(100*(p?.buttons[6]?.value||0))
-  show('pad',blocked?'Release inputs':brake?'L2 brake '+brake+'%':p?'Controls · Gamepad':'Controls')
-  const b=!!p?.buttons[1]?.pressed
-  accessories(p,b)
+  const [mode,left,right]=modes[stickMode]
+  show('pad',blocked?'Release inputs':'Controls')
+  show('leftLabel','Left · '+left)
+  show('rightLabel','Right · '+right)
+  for(const el of $('driveMode').children){
+    if(+el.dataset.pad===stickMode)el.setAttribute('aria-current','true')
+    else el.removeAttribute('aria-current')
+  }
+  accessories(p)
   if(session){
     if(!session.ready&&t-session.started>15000)return reset('Connection timed out')
     for(const [id,r] of session.pending)if(t-r.time>5000)session.pending.delete(id)
@@ -428,26 +479,29 @@ function tick(){
     if(t-lastHealth>5000)health={}
     if(session.dc?.bufferedAmount>4096)return reset('Control link congested')
   }
-  if(armed&&(!ready()||b||t-lastTick>400||!document.hasFocus()))stop('Drive disarmed • Check link, focus and safety')
+  if(armed&&(!ready()||t-lastTick>400||!document.hasFocus()))stop('Drive disarmed • Check link, focus and safety')
 
   lastTick=t
   $('enable').hidden=demo
   $('arm').disabled=!ready()
   $('enable').disabled=!session?.ready||armed||!state.safety||state.safety.fallen||state.safety.picked_up
   if(armed){
-    const {drive,head}=input(p)
+    const {drive,head,body}=input(p)
+    pose(body)
     aim(gestureAim({drive,head}))
     const v=drive.map((n,i)=>n*Number($('speed').value)*(i===2?1.5:.3))
     if(v.some(Boolean)||command.some(Boolean))move(v)
   }
   $('arm').hidden=$('speed').hidden=demo
-  show('controls',demo?'Left drive · Right look · L2 brake · R2 beak · R1 light':'Hold L1 to drive · L2 brake · R2 beak · R1 light')
+  show('controls',scheme==='deck'?'L '+left+'   ·   R '+right:
+    (demo?'':'Shift + ')+'W/S walk   ·   A/D strafe   ·   Q/E turn   ·   I/K J/L look')
   if(demo){
-    const {drive,head}=input(p)
-    if(!b&&!brake&&!drive.some(Boolean)&&!head.some(Boolean))simStopped=false
-    const active=!blocked&&simReady&&!b&&!simStopped&&document.hasFocus()&&!$('host').matches(':focus')
+    const {drive,head,body}=input(p)
+    if(!drive.some(Boolean)&&!head.some(Boolean)&&!body.some(Boolean))simStopped=false
+    const active=!blocked&&simReady&&!simStopped&&document.hasFocus()&&!$('host').matches(':focus')
     if(active&&auto&&drive.some(Boolean))clearAuto()
     command=active&&state.policy==='walk'?(auto?autonomousInput():drive):zero()
+    pose(active&&!auto&&state.policy==='walk'?body:[0,0])
     aim(active?gestureAim({drive,head}):[0,0])
     simulate()
   }
@@ -462,9 +516,4 @@ loop()
 
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
 
-$('focusView').onclick=()=>{
-  const active=document.body.classList.toggle('focused')
-  $('focusView').setAttribute('aria-pressed',String(active))
-  show('focusView',active?'Panels':'Focus')
-}
 document.onfullscreenchange=()=>show('full',document.fullscreenElement?'Exit full':'Fullscreen')

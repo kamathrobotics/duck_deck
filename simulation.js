@@ -102,7 +102,7 @@ export function sense(camera,tof,beams,canvas,lit){
     for(const box of boxes)if(ray.intersectBox(box,hit))range=Math.min(range,hit.distanceTo(ray.origin))
     if(ball.visible&&ray.intersectSphere(ballBounds,hit))range=Math.min(range,hit.distanceTo(ray.origin))
     const valid=range>0&&range<=4
-    if(valid&&!sample.safety.fallen)traceRange(range)
+    if(recording&&valid&&!sample.safety.fallen)traceRange(range)
     status.push(valid?5:255)
     distance_mm.push(valid?Math.round(range*1000):0)
   }
@@ -142,6 +142,8 @@ function traceRange(range){
     else if(cells[index]==='?')cells[index]='.'
   }
 }
+let recording=false
+export function record(on){recording=on}
 export function mapGrid(){
   return {width,height,res_m,origin,cells:cells.join(''),pose:{x,y,yaw:sample?.odom.yaw||0}}
 }

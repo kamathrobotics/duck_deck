@@ -1,8 +1,9 @@
 import {floorMap} from './floor-map.js'
-import {action,mapGrid,mark,markers,target,surroundings,step,restart,sense} from './simulation.js'
-window.practice={step,restart,action,mapGrid,mark,get target(){return target}}
+import {action,mapGrid,record,mark,markers,target,surroundings,step,restart,sense} from './simulation.js'
+window.practice={step,restart,action,mapGrid,record,mark,get target(){return target}}
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
 
 const el=id=>document.getElementById(id)
 const V=T.Vector3
@@ -61,7 +62,9 @@ function build(n,parent){
       const [v,f]=data[name],g=geos[name]=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(Float32Array.from(new Int16Array(bytes(v)),x=>x/200000),3))
       g.setIndex(new T.Uint32BufferAttribute(new Uint32Array(bytes(f)),1))
-      g.computeVertexNormals()
+      // Keep CAD edges sharp: smooth only across faces less than 35° apart.
+      // The helper merges points on a 0.01 grid, so work in millimetres.
+      geos[name]=toCreasedNormals(g.scale(1000,1000,1000),35*Math.PI/180).scale(.001,.001,.001)
     }
     const color=new T.Color(...rgb).convertSRGBToLinear()
     const mesh=new T.Mesh(geos[name],new T.MeshStandardMaterial({color,roughness:.58,metalness:.09}))

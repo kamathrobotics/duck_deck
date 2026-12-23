@@ -86,7 +86,12 @@ async function boot({assets,course,startEpoch=0}){
         obs.set([Math.cos(phase),Math.sin(phase)],48)
       }
       const active=mode==='walk'&&performance.now()-stamp<350
-      if(active)obs.set(input.slice(0,3),48)
+      if(active){
+        obs.set(input.slice(0,3),48)
+        // Pollen's legacy 61-element observation: body height and roll.
+        obs[57]=input[7]||0
+        obs[58]=input[8]||0
+      }
       for(let i=0;i<4;i++){
         head[i]+=.2*((active?input[3+i]||0:0)-head[i])
         if(active)obs[51+i]=head[i]

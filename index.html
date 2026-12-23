@@ -9,19 +9,16 @@
 <video hidden id="video" autoplay muted playsinline></video>
 <canvas id="world"></canvas>
 <header><strong>DUCK <i>DECK</i></strong><b id="status"></b><button id="pad" aria-haspopup="dialog">Controls</button>
-<input id="host" aria-label="Robot IP" placeholder="Robot IP or hostname"><button id="connect">Connect</button><button id="demo">Reset sim</button><button id="focusView" aria-pressed="false">Focus</button><button id="full">Fullscreen</button></header>
+<input id="host" aria-label="Robot IP" placeholder="Robot IP or hostname"><button id="connect">Connect</button><button id="demo">Reset sim</button><button id="full">Fullscreen</button></header>
 <aside>
 <details open><summary>View</summary><button id="follow" aria-pressed="false">Follow</button>
 <div class="opts"><label><input id="cloud" type="checkbox" checked>ToF points</label><label><input id="rays" type="checkbox" checked>Rays</label><label><input id="image" type="checkbox" checked>Camera</label><label><input id="floor" type="checkbox" checked>Grid</label></div>
 <label class="frame-toggle"><input id="jointFrames" type="checkbox">Joint frames</label>
 <label class="frame-toggle"><input id="imuFrames" type="checkbox">IMU frames</label>
-<div id="mapOption" hidden><label class="frame-toggle"><input id="mapToggle" type="checkbox">2D map</label></div>
-<div id="mapping" hidden><small id="mapStatus"></small></div>
 <div id="axisKey" hidden><span>X</span> <span>Y</span> <span>Z</span></div>
 <label>Plane distance<input type="range" id="plane" min=".12" max="1.5" step=".01" value=".60"></label>
 </details>
 <details open><summary>Power & health</summary><div id="power"></div><meter low="31" high="31" optimum="90" max="100"></meter><div id="health"></div></details>
-<details open><summary>Inertial sensors</summary><div id="imu"></div><div id="state"></div></details>
 </aside>
 <aside class="right">
 <details open id="actions"><summary>Actions</summary>
@@ -29,29 +26,51 @@
 <h3>Autonomy</h3>
 <div id="modes">
 <button data-mode="explore">Explore</button><button data-mode="laser">Laser track</button>
-<button data-mode="soccer">Auto soccer</button><button data-mode="scan">Head scan</button>
+<button data-mode="soccer">Auto soccer</button><button id="mapToggle" aria-pressed="false">Mapping</button>
 </div>
 <small id="activity" role="status">Loading policies…</small>
+<small id="mapStatus" role="status"></small>
 </details>
 
 </aside>
 <div id="legend"><span>●</span> &lt;20 cm　<b>●</b> 20–35 cm　<i>●</i> ≥35 cm</div>
 <div id="motion"></div>
-<footer><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a><button id="enable" disabled>Enable robot</button><button id="arm">Arm drive</button><div id="guide"><span id="controls">Left drive · Right look · L2 brake · R2 beak · R1 light</span><br><span id="note">Loading MuJoCo and walking policy…</span></div>
+<footer><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a><button id="enable" disabled>Enable robot</button><button id="arm">Arm drive</button><div id="guide"><span id="controls">Head + Drive</span><br><span id="note">Loading MuJoCo and walking policy…</span></div>
 <select id="speed" aria-label="Drive speed"><option value=".25">25%</option><option value=".5">50%</option><option value="1">100%</option></select>
-<button id="stop">■ STOP · B / Space</button></footer>
+<div id="driveMode" aria-label="Drive mode, select with the D-pad"><span data-pad="14">← Drive</span><span data-pad="12">↑ Head</span><span data-pad="13">↓ Body</span><span data-pad="15">→ Head + Drive</span></div>
+<button id="stop">■ STOP · Space</button></footer>
 <dialog id="tester" aria-labelledby="testTitle">
-<div class="row"><summary id="testTitle">Controller check</summary><form method="dialog"><button>Done</button></form></div>
-<p>Drive stopped · Testing inputs only</p>
+<div class="row"><summary id="testTitle">Controls</summary><form method="dialog"><button>Done</button></form></div>
+<div class="pick"><button data-scheme-pick="keyboard" aria-pressed="true">Keyboard</button><button data-scheme-pick="deck" aria-pressed="false">Steam Deck</button></div>
+<p>Drive stopped while this panel is open</p>
+<div class="for-keyboard">
+<ul class="map">
+<li><b>W / S</b> Walk</li><li><b>A / D</b> Strafe left / right</li>
+<li><b>Q / E</b> Turn left / right</li><li><b>I / K</b> Look up / down</li>
+<li><b>J / L</b> Look left / right</li><li><b>Shift</b> Hold to drive (robot)</li>
+<li><b>Space / Esc</b> Stop</li><li><b>C</b> Follow camera</li>
+</ul>
+<p>Use the on-screen buttons for actions.</p>
+</div>
+<div class="for-deck">
+<ul class="map">
+<li id="btn0"><b>A</b> Sit / stand</li><li id="btn1"><b>B</b> Ground pick</li>
+<li id="btn2"><b>X</b> Not used</li><li id="btn3"><b>Y</b> Excited</li>
+<li id="btn4"><b>L1</b> Yes</li><li id="btn5"><b>R1</b> No</li>
+<li><b>L2</b> Beak + wheee</li><li><b>R2</b> Beak + chirp</li>
+<li id="btn10"><b>L stick click</b> Kick left</li><li id="btn11"><b>R stick click</b> Kick right</li>
+<li id="btn12"><b>D-pad ↑</b> Head mode</li><li id="btn13"><b>D-pad ↓</b> Body mode</li>
+<li id="btn14"><b>D-pad ←</b> Drive mode</li><li id="btn15"><b>D-pad →</b> Head + Drive</li>
+</ul>
 <select id="device" aria-label="Input device"></select>
 <p id="hint"></p>
 <div class="pair">
-<div>Left · Walk / turn<div class="stick"><i id="dot0"></i></div><output id="xy0"></output>
-<p>L2 brake · <output id="level0"></output></p><progress id="bar0" max="100"></progress></div>
-<div>Right · Look<div class="stick"><i id="dot1"></i></div><output id="xy1"></output>
-<p>R2 beak · <output id="level1"></output></p><progress id="bar1" max="100"></progress></div>
+<div><span id="leftLabel"></span><div class="stick"><i id="dot0"></i></div><output id="xy0"></output>
+<p>L2 wheee · <output id="level0"></output></p><progress id="bar0" max="100"></progress></div>
+<div><span id="rightLabel"></span><div class="stick"><i id="dot1"></i></div><output id="xy1"></output>
+<p>R2 chirp · <output id="level1"></output></p><progress id="bar1" max="100"></progress></div>
 </div>
-<div class="buttons" id="padButtons"></div>
 <label>Stick dead zone <output id="percent"></output><input id="zone" type="range" min="5" max="35" value="15"></label>
+</div>
 </dialog>
 <script src="physics.js"></script><script src="model.js"></script><script src="scene.js"></script><script src="actions.js"></script><script src="app.js"></script>
