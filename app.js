@@ -320,6 +320,113 @@ $('connect').onclick=()=>{
   }
 }
 // Only use the browser's standard layout. Raw device axis order varies.
+// Remapping translates the input where it is read, so the rest of the app only sees default controls.
+// As in games: a used input is refused, and an action can be left unbound to free its input.
+const keyName=c=>c===''?'—':({ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'})[c]||c.replace(/^(Key|Digit)/,'')
+const remap=(()=>{
+  const codes=['KeyW','KeyS','KeyA','KeyD','KeyI','KeyK','KeyJ','KeyL','KeyT','KeyG','KeyF','KeyX','KeyY','KeyN','Digit1','Digit2','KeyU','KeyO','KeyP','KeyH','KeyM','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
+  const names=['A','B','X','Y','L1','R1','L2','R2','Select / L5','Start / R5','LJoy click','RJoy click','D-pad ↑','D-pad ↓','D-pad ←','D-pad →']
+  // For each action: its key, button or stick. '' and -1 mean unbound.
+  let keys={},pad,sticks
+  const defaults=()=>{keys={};pad=[...names.keys()];sticks=[0,1]}
+  const unique=a=>{const used=a.filter(x=>x!==''&&x!==-1);return new Set(used).size===used.length}
+  const key=c=>keys[c]??c
+  defaults()
+  try{
+    const s=JSON.parse(localStorage.getItem('duck.map'))
+    if(unique(codes.map(c=>s.keys[c]??c)))keys=s.keys
+    if(s.pad.length===16&&unique(s.pad))pad=s.pad
+    if(s.sticks.length===2&&unique(s.sticks))sticks=s.sticks
+  }catch{}
+  const save=()=>{try{localStorage.setItem('duck.map',JSON.stringify({keys,pad,sticks}))}catch{}}
+  return {
+    key,logical:p=>codes.find(c=>key(c)===p),
+    button:i=>names[pad[i]]||'—',
+    stick:n=>['LJoy','RJoy'][sticks[n]]||'—',
+    // The action that already has this input, or undefined.
+    keyOwner:(p,except)=>codes.find(c=>!except.includes(c)&&key(c)===p),
+    buttonOwner:(p,except)=>{const i=pad.indexOf(p);return i<0||i===except?undefined:i},
+    stickOwner:(p,except)=>{const i=sticks.indexOf(p);return i<0||i===except?undefined:i},
+    setKey(c,p){keys[c]=p;save()},
+    setButton(i,p){pad[i]=p;save()},
+    setStick(n,p){sticks[n]=p;save()},
+    reset(){defaults();save()},
+    view:p=>({index:p.index,id:p.id,mapping:p.mapping,vibrationActuator:p.vibrationActuator,
+      axes:sticks.flatMap(n=>n<0?[0,0]:[p.axes[2*n],p.axes[2*n+1]]),buttons:pad.map(i=>p.buttons[i])})
+  }
+})()
+const binder=(()=>{
+  const help='Tap a box to change it'
+  let pending=null
+  const rows=()=>[...document.querySelectorAll('#tester [data-bind]')]
+  const parts=li=>li.dataset.bind.split(' ')
+  const title=li=>li.querySelector('span').textContent
+  const say=text=>show('bindNote',text)
+  function draw(){
+    for(const li of rows()){
+      const [kind,...b]=parts(li),names=kind==='keys'?b.map(c=>keyName(remap.key(c))):
+        [kind==='button'?remap.button(+b[0]):remap.stick(+b[0])]
+      li.querySelector('b').textContent=names.every(n=>n==='—')?'—':names.join('/')
+      li.classList.toggle('binding',li===pending?.li)
+    }
+  }
+  function cancel(text=help){pending=null;say(text);draw()}
+  function ask(){
+    const [kind,...b]=parts(pending.li)
+    say((kind==='keys'?'Press a key'+(b.length>1?' '+(pending.keys.length+1)+'/'+b.length:''):
+      kind==='button'?'Press a button':'Move a stick')+' for '+title(pending.li)+' · tap again to unbind')
+  }
+  // Name the action that has the input, and keep listening.
+  function refuse(name,kind,owner){
+    const li=rows().find(li=>{const [k,...b]=parts(li);return k===kind&&b.includes(String(owner))})
+    say(name+' is already used by '+title(li||pending.li))
+  }
+  function unbind(){
+    const [kind,...b]=parts(pending.li)
+    if(kind==='keys')for(const c of b)remap.setKey(c,'')
+    else kind==='button'?remap.setButton(+b[0],-1):remap.setStick(+b[0],-1)
+    cancel(title(pending.li)+' is unbound')
+  }
+  for(const li of rows())li.onclick=()=>{
+    if(pending?.li===li)return unbind()
+    pending={li,keys:[],released:false};ask();draw()
+  }
+  $('unbind').onclick=()=>{remap.reset();cancel('Default controls restored')}
+  draw()
+  return {
+    cancel,
+    key(e){
+      if(!pending||parts(pending.li)[0]!=='keys')return
+      e.preventDefault()
+      if(e.code==='Escape')return cancel()
+      if(e.code==='Backspace'||e.code==='Delete')return unbind()
+      if(e.repeat||!e.code||/^(Control|Meta|Alt|Tab|F\d)/.test(e.code))return
+      const b=parts(pending.li).slice(1),owner=remap.keyOwner(e.code,b)
+      if(owner)return refuse(keyName(e.code),'keys',owner)
+      if(pending.keys.includes(e.code))return say(keyName(e.code)+' is already used in this box')
+      pending.keys.push(e.code)
+      if(pending.keys.length<b.length)return ask()
+      b.forEach((c,i)=>remap.setKey(c,pending.keys[i]))
+      cancel()
+    },
+    pad(raw){
+      if(!pending||!raw)return
+      const [kind,n]=parts(pending.li)
+      if(kind==='keys')return
+      const button=raw.buttons.findIndex((x,i)=>i<16&&(x?.pressed||x?.value>.5))
+      const stick=[0,2].findIndex(i=>Math.hypot(raw.axes[i]||0,raw.axes[i+1]||0)>.6)
+      // Wait for a release first, so a held input is not taken.
+      if(button<0&&stick<0){pending.released=true;return}
+      const input=kind==='button'?button:stick
+      if(!pending.released||input<0)return
+      pending.released=false
+      const owner=kind==='button'?remap.buttonOwner(input,+n):remap.stickOwner(input,+n)
+      if(owner!==undefined)return refuse(kind==='button'?'That button':['LJoy','RJoy'][input],kind,owner)
+      kind==='button'?remap.setButton(+n,input):remap.setStick(+n,input)
+      cancel()
+    }
+  }
+})()
 const controller=(()=>{
   const zone=()=>.1 // stick dead zone
   const dialog=$('tester'), select=$('device')
@@ -342,6 +449,7 @@ const controller=(()=>{
     saved=b.dataset.schemePick
     try{localStorage.setItem('duck.scheme',saved)}catch{}
     stop('Stopped · Controls changed',true)
+    binder.cancel()
     setScheme(saved)
   }
   const key=p=>JSON.stringify([p.index,p.id])
@@ -364,7 +472,9 @@ const controller=(()=>{
       waiting=true
       if(armed)stop('Controller found · Arm again',true)
     }
-    const p=supported.find(x=>key(x)===selected)
+    const raw=supported.find(x=>key(x)===selected)
+    if(dialog.open)binder.pad(raw)
+    const p=raw&&remap.view(raw)
     if(dialog.open){
       const none=pads.length?'Unsupported layout: use Steam’s Gamepad template':'No controller: press any button'
       const ids=JSON.stringify([none,selected,supported.map(key)])
@@ -385,7 +495,7 @@ const controller=(()=>{
     waiting=true
     dialog.showModal()
   }
-  dialog.onclose=()=>{keys.clear();show('note',demo?'Release controls to resume':'Drive disarmed')}
+  dialog.onclose=()=>{binder.cancel();keys.clear();show('note',demo?'Release controls to resume':'Drive disarmed')}
   setScheme(saved||(onDeck?'deck':'keyboard'))
   return {read,zone,lock:()=>{waiting=true},
     blocked:p=>dialog.open||document.hidden||!document.hasFocus()||!!(waiting&&p)}
@@ -423,22 +533,25 @@ $('arm').onclick=()=>{
   if(!ready()||stickKeys.some(held)||pad()?.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone()))return show('note','Check controls and health')
   stopped=false;armed=true;show('arm','Disarm');show('note',scheme==='deck'?'Armed · Sticks drive the robot':'Armed · Keys drive the robot')
 }
+// The name held() knows a default key by.
+const heldName=code=>code.replace(/^(Key|Digit)/,'').toLowerCase()
 addEventListener('keydown',e=>{
-  if($('tester').open)return
-  if(e.code==='Space'){
+  if($('tester').open)return binder.key(e)
+  const code=remap.logical(e.code||e.key)
+  if(code==='Space'){
     e.preventDefault();if(!e.repeat)stop(demo?'Stopped · Release controls':'Drive stopped · Disarmed',true);return
   }
-  if(e.target.matches('#host')||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
-  if(e.code==='KeyF')flashlight()
-  const power={KeyP:'policy',KeyM:'motors',KeyH:'home'}[e.code]
+  if(!code||e.target.matches('#host')||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
+  if(code==='KeyF')return flashlight()
+  const power={KeyP:'policy',KeyM:'motors',KeyH:'home'}[code]
   if(power)return runPower(power,true)
-  if(e.code in skillKeys)return pressSkill(skillKeys[e.code])
+  if(code in skillKeys)return pressSkill(skillKeys[code])
   // Arrow keys are the D-pad (Steam's browser layout sends it that way too).
-  const dpad={ArrowUp:12,ArrowDown:13,ArrowLeft:14,ArrowRight:15}[e.key]
+  const dpad={ArrowUp:12,ArrowDown:13,ArrowLeft:14,ArrowRight:15}[code]
   if(dpad){e.preventDefault();return chooseMode(dpad)}
-  keys.add(e.key.toLowerCase())
+  keys.add(heldName(code))
 })
-addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
+addEventListener('keyup',e=>{const code=remap.logical(e.code||e.key);if(code)keys.delete(heldName(code))})
 function loseInput(){
   controller.lock()
   keys.clear()
@@ -482,7 +595,8 @@ function tick(){
     if(v.some(Boolean)||command.some(Boolean))move(v)
   }
   $('arm').hidden=$('speed').hidden=demo
-  const [lname,rname]=scheme==='deck'?['L','R']:['WASD','IJKL']
+  const [lname,rname]=scheme==='deck'?[remap.stick(0)[0],remap.stick(1)[0]]:
+    [['KeyW','KeyA','KeyS','KeyD'],['KeyI','KeyJ','KeyK','KeyL']].map(g=>g.map(c=>keyName(remap.key(c))).join(''))
   show('controls',lname+' '+left+'   ·   '+rname+' '+right)
   if(demo){
     const {drive,head,body}=input(p)

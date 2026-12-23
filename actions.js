@@ -181,7 +181,7 @@ function updateActions(){
   const paused=demo&&running==='explore'&&(!document.hasFocus()||document.hidden)?'Explore paused · Return to this window':
     demo&&running==='explore'&&state.safety?.fallen?'Explore paused · Recovering':''
   const posture={held:'Policy off',limp:'Motors off',fallen:'Fallen · Settling',stand:'Recovering balance',walk:'Tap the duck to tip it over',
-    sit:scheme==='deck'?'Seated · Press A to stand':'Seated · Press T to stand',rise:'Standing up'}[state.policy]
+    sit:'Seated · Press '+(scheme==='deck'?remap.button(0):keyName(remap.key('KeyT')))+' to stand',rise:'Standing up'}[state.policy]
   const status=gesture?'Head gesture · Move a stick to cancel':paused||
     (running==='laser'&&demo?'Laser track on · Tap the floor to aim':
     running?modeLabels[running]+' on · Select again to stop':

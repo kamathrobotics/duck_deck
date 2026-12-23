@@ -120,3 +120,6 @@ footer #vitals{display:flex;flex-direction:column;justify-content:center;align-i
 /* The logo file has wide empty margins: crop them, then pad 12px all round. */
 .brand{display:flex;flex:none;align-self:stretch;align-items:center;padding-left:11px;margin-right:1px;border-left:1px solid var(--line)}
 .brand img{width:136px;height:34px;margin:-5.1px -22.8px -5.1px -23.4px}
+#tester li[data-bind]{cursor:pointer}
+#tester li.binding{outline:2px solid var(--gold)}
+#unbind{margin-left:auto;margin-right:8px}

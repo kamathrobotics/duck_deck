@@ -34,54 +34,54 @@
 <div id="driveMode" aria-label="Drive mode, select with the D-pad or arrow keys"><span data-pad="14">← Drive</span><span data-pad="12">↑ Head</span><span data-pad="13">↓ Body</span><span data-pad="15">→ Head + Drive</span></div><div id="vitals" aria-label="Power and health"><span id="health"><span id="healthy"></span> · <span id="safety"></span></span><i>·</i><div id="temps"><span>Board <span id="cpuTemp"></span>°C</span><i>·</i><span>Motor <span id="motorTemp"></span>°C</span></div></div><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a>
 </footer>
 <dialog id="tester" aria-labelledby="testTitle">
-<div class="row"><summary id="testTitle">Controls</summary><form method="dialog"><button>Done</button></form></div>
+<div class="row"><summary id="testTitle">Controls</summary><button id="unbind">Reset all</button><form method="dialog"><button>Done</button></form></div>
 <div class="pick"><button data-scheme-pick="keyboard" aria-pressed="true" aria-label="Keyboard" title="Keyboard"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M18 10h.01M7 14h10"/></svg></button><button data-scheme-pick="deck" aria-pressed="false" aria-label="Game Controller" title="Game Controller"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 5 5l-.5 4a2.5 2.5 0 0 1-4.5 1l-1.5-2h-7L7 17a2.5 2.5 0 0 1-4.5-1L2 12a5 5 0 0 1 5-5zM7 10v4M5 12h4M15.5 11h.01M18 13h.01"/></svg></button></div>
-<p>Drive stopped while this panel is open</p>
+<p>Drive stopped · <span id="bindNote">Tap a box to change it</span></p>
 <div class="for-keyboard">
 <ul class="map">
-<li><b>W/S/A/D</b> Walk · strafe / turn</li>
-<li><b>I/K/J/L</b> Look / turn</li>
-<li><b>T</b> Sit / stand</li>
-<li><b>G</b> Ground pick</li>
-<li><b>F</b> Flashlight</li>
-<li><b>X</b> Excited</li>
-<li><b>Y</b> Yes</li>
-<li><b>N</b> No</li>
-<li><b>1</b> Beak + wheee</li>
-<li><b>2</b> Beak + chirp</li>
-<li><b>U</b> Kick left</li>
-<li><b>O</b> Kick right</li>
-<li><b>P</b> Policy</li>
-<li><b>H</b> Home</li>
-<li><b>M</b> Motors</li>
-<li><b>Space</b> Stop</li>
-<li><b>↑</b> Head mode</li>
-<li><b>↓</b> Body mode</li>
-<li><b>←</b> Drive mode</li>
-<li><b>→</b> Head + Drive</li>
+<li data-bind="keys KeyW KeyS KeyA KeyD"><b>W/S/A/D</b> <span>Walk · strafe / turn</span></li>
+<li data-bind="keys KeyI KeyK KeyJ KeyL"><b>I/K/J/L</b> <span>Look / turn</span></li>
+<li data-bind="keys KeyT"><b>T</b> <span>Sit / stand</span></li>
+<li data-bind="keys KeyG"><b>G</b> <span>Ground pick</span></li>
+<li data-bind="keys KeyF"><b>F</b> <span>Flashlight</span></li>
+<li data-bind="keys KeyX"><b>X</b> <span>Excited</span></li>
+<li data-bind="keys KeyY"><b>Y</b> <span>Yes</span></li>
+<li data-bind="keys KeyN"><b>N</b> <span>No</span></li>
+<li data-bind="keys Digit1"><b>1</b> <span>Beak + wheee</span></li>
+<li data-bind="keys Digit2"><b>2</b> <span>Beak + chirp</span></li>
+<li data-bind="keys KeyU"><b>U</b> <span>Kick left</span></li>
+<li data-bind="keys KeyO"><b>O</b> <span>Kick right</span></li>
+<li data-bind="keys KeyP"><b>P</b> <span>Policy</span></li>
+<li data-bind="keys KeyH"><b>H</b> <span>Home</span></li>
+<li data-bind="keys KeyM"><b>M</b> <span>Motors</span></li>
+<li data-bind="keys Space"><b>Space</b> <span>Stop</span></li>
+<li data-bind="keys ArrowUp"><b>↑</b> <span>Head mode</span></li>
+<li data-bind="keys ArrowDown"><b>↓</b> <span>Body mode</span></li>
+<li data-bind="keys ArrowLeft"><b>←</b> <span>Drive mode</span></li>
+<li data-bind="keys ArrowRight"><b>→</b> <span>Head + Drive</span></li>
 </ul>
 </div>
 <div class="for-deck">
 <select id="device" aria-label="Input device"></select>
 <ul class="map">
-<li><b>LJoy</b> Walk · strafe / turn</li>
-<li><b>RJoy</b> Look / turn</li>
-<li id="btn0"><b>A</b> Sit / stand</li>
-<li id="btn1"><b>B</b> Ground pick</li>
-<li id="btn2"><b>X</b> Flashlight</li>
-<li id="btn3"><b>Y</b> Excited</li>
-<li id="btn4"><b>L1</b> Yes</li>
-<li id="btn5"><b>R1</b> No</li>
-<li><b>L2</b> Beak + wheee</li>
-<li><b>R2</b> Beak + chirp</li>
-<li id="btn10"><b>LJoy click</b> Kick left</li>
-<li id="btn11"><b>RJoy click</b> Kick right</li>
-<li id="btn9"><b>Start / R5</b> Policy · hold: Home</li>
-<li id="btn8"><b>Select / L5</b> hold: Motors</li>
-<li id="btn12"><b>D-pad ↑</b> Head mode</li>
-<li id="btn13"><b>D-pad ↓</b> Body mode</li>
-<li id="btn14"><b>D-pad ←</b> Drive mode</li>
-<li id="btn15"><b>D-pad →</b> Head + Drive</li>
+<li data-bind="stick 0"><b>LJoy</b> <span>Walk · strafe / turn</span></li>
+<li data-bind="stick 1"><b>RJoy</b> <span>Look / turn</span></li>
+<li id="btn0" data-bind="button 0"><b>A</b> <span>Sit / stand</span></li>
+<li id="btn1" data-bind="button 1"><b>B</b> <span>Ground pick</span></li>
+<li id="btn2" data-bind="button 2"><b>X</b> <span>Flashlight</span></li>
+<li id="btn3" data-bind="button 3"><b>Y</b> <span>Excited</span></li>
+<li id="btn4" data-bind="button 4"><b>L1</b> <span>Yes</span></li>
+<li id="btn5" data-bind="button 5"><b>R1</b> <span>No</span></li>
+<li data-bind="button 6"><b>L2</b> <span>Beak + wheee</span></li>
+<li data-bind="button 7"><b>R2</b> <span>Beak + chirp</span></li>
+<li id="btn10" data-bind="button 10"><b>LJoy click</b> <span>Kick left</span></li>
+<li id="btn11" data-bind="button 11"><b>RJoy click</b> <span>Kick right</span></li>
+<li id="btn9" data-bind="button 9"><b>Start / R5</b> <span>Policy · hold: Home</span></li>
+<li id="btn8" data-bind="button 8"><b>Select / L5</b> <span>hold: Motors</span></li>
+<li id="btn12" data-bind="button 12"><b>D-pad ↑</b> <span>Head mode</span></li>
+<li id="btn13" data-bind="button 13"><b>D-pad ↓</b> <span>Body mode</span></li>
+<li id="btn14" data-bind="button 14"><b>D-pad ←</b> <span>Drive mode</span></li>
+<li id="btn15" data-bind="button 15"><b>D-pad →</b> <span>Head + Drive</span></li>
 </ul>
 </div>
 </dialog>
