@@ -593,7 +593,7 @@ function warn(device){
     if(on[kind]&&!warned[kind]&&device&&!(now()-buzzed[kind]<1000)){
       buzzed[kind]=now()
       for(let i=0;i<count;i++)setTimeout(()=>device.vibrationActuator
-        ?.playEffect('dual-rumble',{duration:ms,strongMagnitude:1,weakMagnitude:.5}).catch(()=>{}),i*(ms+150))
+        ?.playEffect('dual-rumble',{duration:ms,strongMagnitude:1,weakMagnitude:1}).catch(()=>{}),i*(ms+150))
     }
     warned[kind]=on[kind]
   }
