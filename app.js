@@ -9,20 +9,6 @@ const zero = () => [0,0,0]
 let session=null, demo=true, armed=false, command=zero(), state={}, health={}
 let lastState=-Infinity,lastHealth=-Infinity,lastDepth=-Infinity
 const keys=new Set()
-function rows(id,entries){
-  const root=$(id)
-  entries.forEach(([label,value],i)=>{
-    let row=root.children[i]
-    if(!row){
-      row=document.createElement('div')
-      row.className='row'
-      row.append(document.createElement('span'),document.createElement('b'))
-      root.append(row)
-    }
-    row.firstChild.textContent=label
-    row.lastChild.textContent=value
-  })
-}
 let model=null,latest=null
 function depth({rows,cols,status,distance_mm}){
   if(!cols||!rows||rows*cols!==distance_mm.length||status.length!==distance_mm.length)return
@@ -33,15 +19,20 @@ function render(){
   const s=state,h=health,b=h.battery,m=s.move?.applied
   const simulatedDepth=window.updateScene?.(s,model,now()-lastDepth<1200?latest:null,demo,command[2])
   if(simulatedDepth)depth(simulatedDepth)
-  rows('power',[[fmt(b?.volts,2)+' V',fmt(b?.percent)+'%']])
-  const meter=document.querySelector('meter')
+  show('power',fmt(b?.volts,2)+' V · '+fmt(b?.percent)+'%')
+  const meter=$('battery')
   meter.value=b?.percent??0
-  $('power').querySelector('b').style.color=b?.percent<=15?'#ff7166':b?.percent<=30?'#ffbf59':''
-  rows('health',[['Robot',h.healthy?'Healthy':h.degraded?'Degraded':h.healthy===false?'Unhealthy':'—'],
-    ['Board / motor max',fmt(h.cpu_temp_c)+' / '+fmt(h.motors?.max_c)+' °C'],
-    ['Safety',flags()|| (s.safety?'Upright':'—')]])
-  $('health').title=h.reason||''
-  show('motion',m?(s.move.blocked?'Blocked · ':'')+'X '+speed(m[0])+'  Y '+speed(m[1])+' m/s  ↻ '+speed(m[2])+' rad/s':'Waiting for robot state')
+  // Each part turns red when it needs action.
+  // ponytail: fixed limits, the robot reports none. Raise or lower them here.
+  const bad=(id,on)=>$(id).classList.toggle('bad',!!on)
+  bad('power',b?.percent<=20);bad('battery',b?.percent<=20)
+  show('healthy',h.healthy?'Healthy':h.degraded?'Degraded':h.healthy===false?'Unhealthy':'—')
+  bad('healthy',h.healthy===false||h.degraded)
+  show('cpuTemp',fmt(h.cpu_temp_c));bad('cpuTemp',h.cpu_temp_c>=75)
+  show('motorTemp',fmt(h.motors?.max_c));bad('motorTemp',h.motors?.max_c>=60)
+  show('safety',flags()||(s.safety?'Upright':'—'));bad('safety',flags())
+  $('health').title='Robot · board/motor temperature · safety. '+(h.reason||'')
+  show('motion',m?(s.move.blocked?'Blocked · ':'')+'X '+speed(m[0])+' │ Y '+speed(m[1])+' m/s │ ↻ '+speed(m[2])+' rad/s':'Waiting for robot state')
 }
 function flags(){
   return Object.entries({limp:'Limp',fallen:'Fallen',picked_up:'Picked up'}).filter(([k])=>state.safety?.[k]).map(([,label])=>label).join(' · ')
@@ -267,7 +258,7 @@ function receive(s,msg){
 $('connect').onclick=()=>{
   if(session)return reset('Disconnected')
   const host=$('host').value.trim()
-  if(!/^[a-z0-9._-]+$/i.test(host))return show('note','Enter the robot IP or hostname')
+  if(!/^[a-z0-9._-]+$/i.test(host))return show('note','Enter the robot IP')
   reset('Connecting to '+host)
   let ws
   try{ws=new WebSocket('ws://'+host+':8443')}catch(e){return reset(e.message)}
@@ -276,7 +267,7 @@ $('connect').onclick=()=>{
   show('connect','Disconnect');show('status','LINKING')
   const fail=reason=>{if(session===s)reset(reason)}
   const send=data=>{if(session===s)ws.send(JSON.stringify(data))}
-  ws.onclose=()=>fail('Connection closed · Check the address and mediad')
+  ws.onclose=()=>fail('Connection closed · Check IP')
   let queue=Promise.resolve()
   ws.onmessage=e=>{
     queue=queue.then(async()=>{
@@ -348,7 +339,7 @@ const controller=(()=>{
   for(const b of document.querySelectorAll('[data-scheme-pick]'))b.onclick=()=>{
     saved=b.dataset.schemePick
     try{localStorage.setItem('duck.scheme',saved)}catch{}
-    stop('Drive stopped · Controls changed',true)
+    stop('Stopped · Controls changed',true)
     setScheme(saved)
   }
   const key=p=>JSON.stringify([p.index,p.id])
@@ -363,13 +354,13 @@ const controller=(()=>{
     if(selected&&!supported.some(x=>key(x)===selected)){
       selected=null
       waiting=true
-      stop('Drive stopped · Controller disconnected',true)
+      stop('Stopped · Controller lost',true)
     }
     // Always have one selected. It still has to be released before it drives.
     if(!selected&&supported.length){
       selected=key(supported[0])
       waiting=true
-      if(armed)stop('Controller connected · Arm drive again',true)
+      if(armed)stop('Controller found · Arm again',true)
     }
     const p=supported.find(x=>key(x)===selected)
     if(dialog.open){
@@ -388,7 +379,7 @@ const controller=(()=>{
   }
   select.onchange=()=>{selected=select.value;waiting=true}
   $('pad').onclick=()=>{
-    stop('Drive stopped · Controls open',true)
+    stop('Stopped · Controls open',true)
     waiting=true
     dialog.showModal()
   }
@@ -427,7 +418,7 @@ function ready(){
 $('arm').onclick=()=>{
   if(armed)return stop('Drive disarmed')
   if(controller.blocked(pad()))return show('note','Release all controls first')
-  if(!ready()||stickKeys.some(held)||pad()?.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone()))return show('note','Release controls and check robot health')
+  if(!ready()||stickKeys.some(held)||pad()?.axes.slice(0,4).some(v=>Math.abs(v)>controller.zone()))return show('note','Check controls and health')
   stopped=false;armed=true;show('arm','Disarm');show('note',scheme==='deck'?'Armed · Sticks drive the robot':'Armed · Keys drive the robot')
 }
 addEventListener('keydown',e=>{
@@ -477,7 +468,7 @@ function tick(){
   // Rumble once when the duck falls.
   if(state.safety?.fallen&&!wasFallen)p?.vibrationActuator?.playEffect('dual-rumble',{duration:400,strongMagnitude:1,weakMagnitude:.5}).catch(()=>{})
   wasFallen=!!state.safety?.fallen
-  if(armed&&(!ready()||t-lastTick>400||!document.hasFocus()))stop('Drive disarmed · Check link, focus and safety')
+  if(armed&&(!ready()||t-lastTick>400||!document.hasFocus()))stop('Disarmed · Check link & safety')
 
   lastTick=t
   $('arm').disabled=!ready()
@@ -512,4 +503,7 @@ loop()
 
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
 
-document.onfullscreenchange=()=>show('full',document.fullscreenElement?'Exit full':'Fullscreen')
+document.onfullscreenchange=()=>{
+  const label=document.fullscreenElement?'Exit fullscreen':'Fullscreen'
+  $('full').setAttribute('aria-label',label);$('full').title=label
+}

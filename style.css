@@ -6,7 +6,7 @@ header,footer,aside,#legend,#motion{position:fixed;left:14px;right:14px}
 header,footer,details{background:#0b0e13ed;border:1px solid #29313a;border-radius:10px;padding:10px}
 header,footer,.row{display:flex;align-items:center;gap:10px}
 header{top:12px;padding:7px 12px}
-strong{font:26px Anton;transform:rotate(-2deg);color:var(--gold);text-shadow:1px 1px #ea267c,-1px -1px #37bcd2}
+strong{font:36px/1.1 Anton;transform:rotate(-2deg);color:var(--gold);text-shadow:1px 1px #ea267c,-1px -1px #37bcd2}
 strong i{font-style:normal;color:#ff2689;-webkit-text-stroke:.6px white}
 #status{background:#ed2779;color:white;padding:4px 8px;transform:skew(-6deg)}
 #host{margin-left:auto}
@@ -45,7 +45,7 @@ body{--panel:#11151bf5;--line:#343c46}
 header,footer,details,dialog{background:var(--panel);border-color:var(--line);box-shadow:0 4px 16px #0003}
 button,select,#host{border-radius:8px;min-height:40px}
 header{gap:8px}
-#host{width:clamp(150px,17vw,245px)}
+#host{width:calc(15ch + 28px)}
 #status{border-radius:6px;transform:none;background:#482237;color:#ff93b9;padding:7px 10px}
 [data-scheme-pick][aria-pressed=true],#tester .on{background:var(--gold);color:#111}
 aside{overscroll-behavior:contain}
@@ -63,13 +63,13 @@ input[type=checkbox]{width:18px;height:18px;margin:0 5px 0 0}
 #device{width:100%;display:block;height:28px;min-height:28px;padding:0 10px}
 output{font:14px monospace}
 progress{accent-color:var(--gold);width:90%}
-@media(max-width:1120px){header button,#host{padding:6px}header{gap:5px}strong{font-size:21px}}
+@media(max-width:1120px){header button,#host{padding:6px}header{gap:5px}strong{font-size:27px}}
 aside:not(.right) .row{padding-block:3px}
 #status:empty{display:none}
 /* The logo file has wide empty margins; negative margins crop them. */
-.brand{display:flex;padding-right:10px;margin-right:2px;border-right:1px solid var(--line)}
-.brand img{width:220px;height:55px;margin:-8px -34px}
-@media(max-width:1150px){.brand img{width:160px;height:40px;margin:-6px -26px}.brand{padding-right:6px}}
+.brand{display:flex;padding-left:10px;margin-left:auto;border-left:1px solid var(--line)}
+.brand img{width:188px;height:47px;margin:-7px -29px}
+@media(max-width:1150px){.brand img{width:140px;height:35px;margin:-5px -23px}.brand{padding-left:6px}}
 
 #padButtons{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:13px}
 #padButtons span{padding:8px 2px}
@@ -84,3 +84,17 @@ aside:not(.right) .row{padding-block:3px}
 .map li{background:#222933;border-radius:8px;padding:6px 10px;font-size:13px}
 .map b{margin-right:6px}
 body[data-scheme=keyboard] .for-deck,body[data-scheme=deck] .for-keyboard{display:none}
+
+/* Fixed widths, so the footer does not move when the text changes. */
+#guide{flex:none;width:250px}
+#arm{width:100px;flex:none}
+#vitals{flex:none;width:265px;margin-left:auto;font:12px monospace;color:#fff4da;white-space:nowrap;overflow:hidden}
+#vitals>div{display:flex;align-items:center;gap:8px}#vitals meter{flex:1;width:auto;height:12px}
+#health{display:block;overflow:hidden;text-overflow:ellipsis}
+#vitals{border-left:1px solid var(--line);padding-left:10px}
+#vitals .bad{background:#e0203a;color:#fff;border-radius:3px;padding:0 3px}
+#battery.bad::-webkit-meter-optimum-value,#battery.bad::-webkit-meter-suboptimum-value,#battery.bad::-webkit-meter-even-less-good-value{background:#e0203a}
+.brand{margin-left:0}
+@media(max-width:1150px){#guide{width:190px}#vitals{width:200px;font-size:11px}}
+.icon{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#full .leave,#full[aria-label^=Exit] .enter{display:none}#full[aria-label^=Exit] .leave{display:block}
