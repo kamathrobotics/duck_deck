@@ -36,7 +36,7 @@ const path=require('node:path')
     assert.equal(await p.locator('#focusView').count(),0)
     await p.evaluate(()=>{
       window.mockPad={mapping:'standard',axes:[0,0,0,0],buttons:[]}
-      Object.defineProperty(navigator,'getGamepads',{value:()=>[mockPad]})
+      Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[mockPad]})
       mockPad.axes=[0,-1,0,0]
       if(!controller.blocked(pad()))throw Error('Connected with deflected sticks')
       mockPad.axes=[0,0,0,0]
@@ -145,6 +145,18 @@ const path=require('node:path')
       await p.waitForSelector('#driveMode [data-pad="'+i+'"][aria-current]')
     }
     await p.click('#pad')
+    // A pad that drops out and returns beside another one is selected again.
+    await p.evaluate(async()=>{
+      const first=mockPad,other={...first,index:1,id:'other',axes:[0,0,0,0],buttons:[]}
+      const frames=()=>new Promise(r=>setTimeout(r,200))
+      const show=list=>Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>list})
+      show([]);await frames()
+      if(!/^No controller/.test($('device').selectedOptions[0].text))throw Error('No empty-list message')
+      show([other]);await frames()
+      if(!$('device').value)throw Error('Controller not selected')
+      show([first]);await frames()
+      if(!$('device').value)throw Error('Replacement controller not selected')
+    })
     await p.evaluate(()=>{
       mockPad.axes=[0,-1,.7,0]
       mockPad.buttons[5]={pressed:true}

@@ -344,22 +344,24 @@ const controller=(()=>{
       if(saved||!supported.some(p=>/28de/i.test(p.id)))return
       setScheme('deck')
     }
-    if(selected===null&&supported.length){
+    if(selected&&!supported.some(x=>key(x)===selected)){
+      selected=null
+      waiting=true
+      stop('Controller disconnected • Drive stopped',true)
+    }
+    // Always have one selected. It still has to be released before it drives.
+    if(!selected&&supported.length){
       selected=key(supported[0])
       waiting=true
       if(armed)stop('Controller connected • Re-arm drive',true)
     }
     const p=supported.find(x=>key(x)===selected)
-    if(selected&&!p){
-      selected=supported.length?'':null
-      waiting=true
-      stop('Controller disconnected • Drive stopped',true)
-    }
     if(dialog.open){
-      const ids=JSON.stringify(supported.map(key))
+      const none=pads.length?'Unsupported layout: use Steam’s Gamepad template':'No controller: press any button'
+      const ids=JSON.stringify([none,selected,supported.map(key)])
       if(ids!==signature){
         signature=ids
-        select.replaceChildren(new Option('Select a controller',''),...supported.map((x,i)=>new Option((i+1)+' · '+x.id,key(x))))
+        select.replaceChildren(...(supported.length?supported.map((x,i)=>new Option((i+1)+' · '+x.id,key(x))):[new Option(none,'')]))
         select.value=selected||''
       }
       for(const i of mapped)$('btn'+i).classList.toggle('on',!!p?.buttons[i]?.pressed)
