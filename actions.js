@@ -1,7 +1,7 @@
 // Actions share labels across modes, never a transport. Only the simulator
 // accepts scene clicks. Head gestures use the same commands as the right stick.
 const skillLabels={sit_toggle:'Sit / stand',ground_pick:'Ground pick',kick_left:'Kick left',kick_right:'Kick right',roulade:'Forward roll',excited:'Excited',yes:'Yes',no:'No'}
-const modeLabels={explore:'Explore',laser:'Laser track',soccer:'Auto soccer'}
+const modeLabels={explore:'Explore',laser:'Laser track',soccer:'Football'}
 const routes={explore:'robot.autonomous',laser:'robot.laserTrack',soccer:'robot.soccer'}
 let seated=null,auto='',mapTime=0,actionWait=0,turnUntil=0,kickAfter=0,feedback='',until=0
 function feedbackFor(msg){feedback=msg;until=performance.now()+2400}

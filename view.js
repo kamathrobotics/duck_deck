@@ -93,12 +93,7 @@ function lines(parent,count,color,opacity){
   l.frustumCulled=false;parent.add(l);return l
 }
 const rays=lines(sensor,64,0x46e0ff,.42)
-const frustum=lines(cam,8,0xff983f,.58)
-const screen=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({side:T.DoubleSide,fog:false}))
-cam.add(screen)
 scene.add(eye)
-const preview=new T.CanvasTexture(el('arena')), live=new T.VideoTexture(el('video'))
-for(const tex of [preview,live]){tex.colorSpace=T.SRGBColorSpace;tex.center.set(.5,.5)}
 const defaults='left_hip_yaw left_hip_roll left_hip_pitch left_knee left_ankle neck_pitch head_pitch head_yaw head_roll mouth right_hip_yaw right_hip_roll right_hip_pitch right_knee right_ankle'.split(' ')
 const beams=Array.from({length:64},(_,i)=>{
   const a=(3.5-i%8)*Math.PI/32,b=(3.5-Math.floor(i/8))*Math.PI/32
@@ -157,29 +152,10 @@ function update(s,model,frame,demo,turn=0){
     rays.geometry.attributes.position.needsUpdate=true;rays.geometry.setDrawRange(0,n*2)
   }
   const video=el('video')
-  cam.visible=el('image').checked&&(demo||!!s.frames?.camera&&video.readyState>=2)
-  if(cam.visible){
-    const tex=demo?preview:live
-    const angle=demo?0:Number(video.dataset.rotation||0)
-    tex.rotation=angle*Math.PI/180
-    if(demo)preview.needsUpdate=true
-    if(screen.material.map!==tex){screen.material.map=tex;screen.material.needsUpdate=true}
-    const d=Number(el('plane').value),w=.33
-    const ratio=demo?640/420:video.videoWidth/video.videoHeight
-    const h=w/(angle%180?1/ratio:ratio)
-    screen.position.z=d
-    screen.scale.set(w,-h,1)
-    screen.material.opacity=.88
-    screen.material.transparent=true
-    screen.material.depthWrite=false
-    const corners=[[-w,-h],[w,-h],[w,h],[-w,h]]
-    const a=frustum.geometry.attributes.position
-    corners.forEach(([x,y],i)=>{
-      const [u,v]=corners[(i+1)%4]
-      a.setXYZ(2*i+1,x/2,y/2,d);a.setXYZ(8+2*i,x/2,y/2,d);a.setXYZ(9+2*i,u/2,v/2,d)
-    })
-    a.needsUpdate=true
-  }
+  // The camera is a picture-in-picture: the simulator's render or the robot's video.
+  el('arena').hidden=!(demo&&el('image').checked)
+  video.hidden=!(!demo&&el('image').checked&&video.readyState>=2)
+  video.style.transform=`rotate(${video.dataset.rotation||0}deg)`
   grid.visible=el('floor').checked
 
   if(demo)return frame
@@ -189,26 +165,29 @@ function update(s,model,frame,demo,turn=0){
 // translation before easing its target back toward the trunk.
 const homeRadius=Math.hypot(.55,.35,.7),pitch=.42
 let following=true,heading=0,filtered=0,bearing=0,tracking=false,turning=false
-let lastPosition=null,homePending=true
+let lastPosition=null,homePending=true,homed=false,homing=false
+const up=new V(0,0,1)
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const offset=new V(),behind=new V()
 function behindDuck(yaw){
   return behind.set(-Math.cos(yaw)*Math.cos(pitch),-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch))
 }
+// Follow keeps the angle you choose and turns with the duck. It never changes the zoom.
+// Switching it on swings the view behind the duck.
 function follow(on){
   following=on
-  orbit.zoomToCursor=!on
+  orbit.zoomToCursor=orbit.enablePan=!on
   el('follow').setAttribute('aria-pressed',String(on))
-  el('follow').textContent=on?'Following ✓':'Follow'
-  if(on)homePending=true
+  if(on){filtered=bearing=heading;tracking=false;homing=true}
 }
 function syncPosition(x,y){
   if(homePending){
     filtered=bearing=heading
     tracking=false
+    const radius=homed?eye.position.distanceTo(orbit.target):homeRadius
     orbit.target.copy(base.position)
-    eye.position.copy(orbit.target).addScaledVector(behindDuck(heading),homeRadius)
-    homePending=false
+    eye.position.copy(orbit.target).addScaledVector(behindDuck(heading),radius)
+    homePending=false;homed=true
   }else if(lastPosition){
     offset.set(lastPosition.x-x,lastPosition.y-y,0)
     orbit.target.add(offset)
@@ -224,34 +203,55 @@ function chase(){
   eye.position.add(offset)
   if(!following)return
   filtered=wrap(filtered+wrap(heading-filtered)*(turning ? .5 : .04))
-  const error=wrap(filtered-bearing)
+  const error=wrap(filtered-bearing),before=bearing
   if(turning||Math.abs(error)>.17)tracking=true
   if(tracking){
     bearing=wrap(bearing+error*(turning ? .5 : .10))
     if(!turning&&Math.abs(error)<.03)tracking=false
   }
-  const radius=eye.position.distanceTo(orbit.target)
-  offset.copy(eye.position).sub(orbit.target).normalize()
-  offset.lerp(behindDuck(bearing),.05).setLength(radius)
+  offset.copy(eye.position).sub(orbit.target).applyAxisAngle(up,wrap(bearing-before))
+  if(homing){
+    const radius=offset.length()
+    offset.normalize().lerp(behindDuck(bearing),.05)
+    if(offset.angleTo(behind)<.02)homing=false
+    offset.setLength(radius)
+  }
   eye.position.copy(orbit.target).add(offset)
   eye.lookAt(orbit.target)
 }
 el('follow').onclick=()=>follow(!following)
+// Top view: a flat 2D map view, centred on the duck. Follow keeps the duck's front up. Zoom only.
+const topEye=new T.OrthographicCamera(-1,1,1,-1,.1,20)
+const topZoom=new OrbitControls(topEye,renderer.domElement)
+topZoom.enabled=topZoom.enableRotate=topZoom.enablePan=false
+topZoom.minZoom=.4;topZoom.maxZoom=4
+topZoom.touches.TWO=T.TOUCH.DOLLY_PAN
+let topView=false
+el('top').onclick=()=>{
+  topView=!topView
+  topZoom.enabled=topView;orbit.enabled=!topView
+  el('top').setAttribute('aria-pressed',String(topView))
+}
+function lookDown(){
+  topEye.position.copy(base.position);topEye.position.z+=5
+  topEye.up.set(following?Math.cos(bearing):1,following?Math.sin(bearing):0,0)
+  topEye.lookAt(base.position)
+}
 let canPush=false,tap=null
 const surface=renderer.domElement
 surface.addEventListener('pointerdown',e=>{
   tap=e.isPrimary&&e.button===0?{x:e.clientX,y:e.clientY}:null
-  if(!tap)follow(false)
+  homing=false // your drag wins over the swing
 })
 surface.addEventListener('pointermove',e=>{
-  if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>5){tap=null;follow(false)}
+  if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>5)tap=null
 })
 surface.addEventListener('pointercancel',()=>{tap=null})
 surface.addEventListener('pointerup',e=>{
   const click=tap;tap=null
   if(!click||!canPush||Math.hypot(e.clientX-click.x,e.clientY-click.y)>5)return
   const cast=new T.Raycaster()
-  cast.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},eye)
+  cast.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},topView?topEye:eye)
   if(cast.intersectObjects(robotMeshes,false).length)window.simTap?.(null)
   else{
     const hit=cast.ray.intersectPlane(new T.Plane(new V(0,0,1),0),new V())
@@ -259,19 +259,19 @@ surface.addEventListener('pointerup',e=>{
   }
 })
 window.resetChase=()=>{homePending=true;lastPosition=null}
-follow(false)
+follow(true)
 function resize(){
   eye.aspect=innerWidth/innerHeight;eye.updateProjectionMatrix()
+  // 2.4 m from the bottom of the screen to the top.
+  topEye.left=-1.2*eye.aspect;topEye.right=1.2*eye.aspect;topEye.top=1.2;topEye.bottom=-1.2
+  topEye.updateProjectionMatrix()
   renderer.setSize(innerWidth,innerHeight)
 }
 resize();addEventListener('resize',resize)
 renderer.setAnimationLoop(()=>{
   orbit.update()
   chase()
-  if(cam.visible){
-    const local=cam.worldToLocal(eye.position.clone())
-    screen.scale.x=Math.abs(screen.scale.x)*(local.z>screen.position.z?-1:1)
-  }
-  renderer.render(scene,eye)
+  if(topView)lookDown()
+  renderer.render(scene,topView?topEye:eye)
 })
 window.updateScene=update

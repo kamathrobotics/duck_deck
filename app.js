@@ -87,6 +87,21 @@ function beak(open){
 }
 let wheee=false,chirp=false,audio
 const voices=[]
+// The simulator keeps its own volume here. A real robot keeps its volume itself.
+const savedVolume=()=>+(localStorage.getItem('duck.volume')??100)
+function showVolume(v){
+  $('volume').value=v
+  $('vol').dataset.level=v?v<=50?1:2:0
+  $('vol').title='Volume '+v+'%'
+  show('volText',v+'%')
+}
+$('volume').oninput=()=>showVolume(+$('volume').value)
+showVolume(savedVolume())
+$('volume').onchange=()=>{
+  const volume=+$('volume').value
+  if(demo)localStorage.setItem('duck.volume',volume)
+  else if(session?.ready)rpc('robot.setVolume',{volume})
+}
 // Synthesized preview. Pitch and volume follow the trigger travel.
 function voice(i,level){
   let v=voices[i]
@@ -99,7 +114,7 @@ function voice(i,level){
     v.osc.connect(v.gain).connect(audio.destination);v.osc.start()
   }
   v.osc.frequency.setTargetAtTime((i?500:300)+(i?400:600)*level,audio.currentTime,.02)
-  v.gain.gain.setTargetAtTime((i?.04:.09)*level,audio.currentTime,.02)
+  v.gain.gain.setTargetAtTime((i?.04:.09)*level*$('volume').value/100,audio.currentTime,.02)
 }
 function sounds(l,r){
   const left=l>=.3,right=r>=.3
@@ -201,6 +216,7 @@ function reset(reason,preview=false){
   stopped=false
   light=false
   demo=preview
+  showVolume(savedVolume())
   resetActions()
   window.practice.restart()
   window.resetChase()
@@ -234,7 +250,7 @@ function receive(s,msg){
   s.pending.delete(id)
   const name=request.method
   if(error||result?.accepted===false){
-    const what={'robot.move':'Drive','robot.head':'Head','robot.pose':'Body','robot.do':'Action','robot.enable':'Policy','robot.init':'Motors','robot.rest':'Motors off','robot.autonomous':'Explore','robot.laserTrack':'Laser track','robot.soccer':'Auto soccer','tof.stream':'Depth sensor'}[name]||(name.startsWith('map.')?'Map':'Request')
+    const what={'robot.move':'Drive','robot.head':'Head','robot.pose':'Body','robot.do':'Action','robot.enable':'Policy','robot.init':'Motors','robot.rest':'Motors off','robot.autonomous':'Explore','robot.laserTrack':'Laser track','robot.soccer':'Football','tof.stream':'Depth sensor','robot.volume':'Volume','robot.setVolume':'Volume'}[name]||(name.startsWith('map.')?'Map':'Request')
     const why=what+' refused · '+(error?.message||result?.reason||'No reason given')
     if(Object.values(routes).includes(name)){auto='';feedbackFor(why)}
     else if(name.startsWith('map.')){window.floorOverlay.clear();show('mapStatus',why)}
@@ -255,6 +271,10 @@ function receive(s,msg){
   if(name==='robot.health'){health=result;lastHealth=now()}
   if(name==='tof.stream'&&result.unavailable)feedbackFor(result.unavailable)
   if(name==='media.video')rotate(result)
+  if(name==='robot.volume'||name==='robot.setVolume'){
+    showVolume(result.volume)
+    if(result.applies===false)show('note','This robot cannot change its volume')
+  }
   if(name==='robot.enable')show('note',result.reason||'Policy updated')
 }
 $('connect').onclick=()=>{
@@ -302,7 +322,7 @@ $('connect').onclick=()=>{
           function start(){
             if(session!==s||s.ready)return
             s.ready=true;show('status','LIVE');show('note','Connected · Drive disarmed')
-            rpc('robot.subscribe',{hz:10});rpc('robot.model');rpc('robot.skills');rpc('robot.policies');rpc('tof.stream');rpc('media.video');rpc('robot.health')
+            rpc('robot.subscribe',{hz:10});rpc('robot.model');rpc('robot.skills');rpc('robot.policies');rpc('tof.stream');rpc('media.video');rpc('robot.health');rpc('robot.volume')
           }
           channel.onopen=start
           if(channel.readyState==='open')start()
@@ -549,7 +569,7 @@ addEventListener('keydown',e=>{
   if(code==='Space'){
     e.preventDefault();if(!e.repeat)stop(demo?'Stopped':'Drive stopped · Disarmed',true);return
   }
-  if(!code||e.target.matches('#host')||e.ctrlKey||e.metaKey||e.altKey)return
+  if(!code||e.target.matches('#host,#volume')||e.ctrlKey||e.metaKey||e.altKey)return
   e.preventDefault() // a mapped key must not also click the focused button
   if(e.repeat)return
   if(code==='KeyF')return flashlight()
