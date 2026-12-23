@@ -107,17 +107,16 @@ body[data-scheme=keyboard] .for-deck,body[data-scheme=deck] .for-keyboard{displa
 #connect[data-link=wait]::before{background:#ffd23f;animation:linking 1s infinite}
 #connect[data-link=on]::before{background:#35e07c}
 @keyframes linking{50%{opacity:.35}}
-/* One line, right-aligned against the logo divider. Narrow screens wrap it. */
-footer #vitals{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:375px;font-size:11px;white-space:nowrap}
 #vitals i{font-style:normal}#temps{gap:6px}
-@media(max-width:1000px){footer #vitals{flex-direction:column;align-items:flex-end;gap:0;width:165px}#vitals>i{display:none}}
-/* One divider style for health and logo: same line, height and 12px padding. The health line starts with it. */
-footer #vitals{border-left:0;padding-left:0}
-#health{flex:none;line-height:50px;border-left:1px solid var(--line);padding-left:12px}
-@media(max-width:1000px){footer #vitals{align-self:stretch;justify-content:center;border-left:1px solid var(--line);padding-left:12px}#health{line-height:inherit;border-left:0;padding-left:0}}
-/* Footer is as tall as the header (56px). The logo file has wide empty margins: crop them, then pad 16px all round. */
-footer{height:56px}
-.brand{display:flex;flex:none;align-self:stretch;align-items:center;padding-left:15px;margin-right:5px;border-left:1px solid var(--line)}
+/* Header and footer are both 48px with 34px controls. */
+header,footer{height:48px;padding-block:6px}
+header button,#host,#batt,footer button,footer select{min-height:34px;padding-block:4px}
+strong,header strong{font-size:29px;line-height:1.1}
+aside{top:70px;bottom:72px}
+/* Health: two lines at a fixed width, state above temperatures. */
+footer #vitals{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:0;width:195px;height:34px;line-height:17px;font-size:11px;white-space:nowrap;border-left:1px solid var(--line);padding-left:12px}
+#health{display:block;border-left:0;padding-left:0}
+#vitals>i{display:none}
+/* The logo file has wide empty margins: crop them, then pad 12px all round. */
+.brand{display:flex;flex:none;align-self:stretch;align-items:center;padding-left:11px;margin-right:1px;border-left:1px solid var(--line)}
 .brand img{width:136px;height:34px;margin:-5.1px -22.8px -5.1px -23.4px}
-#health{line-height:34px}
-@media(max-width:1000px){#health{line-height:inherit}#vitals{line-height:1.15}}
