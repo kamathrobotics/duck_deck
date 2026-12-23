@@ -433,6 +433,9 @@ $('arm').onclick=()=>{
 }
 addEventListener('keydown',e=>{
   if($('tester').open)return
+  if(e.code==='Space'){
+    e.preventDefault();if(!e.repeat)stop(demo?'Stopped · Release controls':'Drive stopped · Disarmed',true);return
+  }
   if(e.target.matches('#host')||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
   if(e.code==='KeyF')flashlight()
   const power={KeyP:'policy',KeyM:'motors',KeyH:'home'}[e.code]

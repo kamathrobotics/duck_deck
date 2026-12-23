@@ -60,7 +60,8 @@ input[type=checkbox]{width:18px;height:18px;margin:0 5px 0 0}
 #tester{color:white;border:1px solid var(--line);border-radius:18px;width:min(540px,94vw);padding:16px 22px}
 #tester::backdrop{background:#05080dc9}
 #tester p{margin:10px 0;color:#ffcd9b}
-#device{width:100%}
+#tester .row{border-top:0}
+#device{width:100%;display:block;height:28px;min-height:28px;padding:0 10px}
 output{font:14px monospace}
 progress{accent-color:var(--gold);width:90%}
 @media(max-width:1120px){header button,#host{padding:6px}header{gap:5px}#pad{min-width:0}strong{font-size:21px}}
@@ -81,6 +82,7 @@ aside:not(.right) .row{padding-block:3px}
 @media(max-width:900px){#driveMode span:not([aria-current]){display:none}}
 .pick{display:flex;gap:8px;margin-top:10px}.pick button{flex:1}
 .map{display:grid;grid-template-columns:1fr 1fr;gap:6px;list-style:none;padding:0;margin:10px 0}
+.for-deck .map{margin-top:6px}
 .map li{background:#222933;border-radius:8px;padding:6px 10px;font-size:13px}
 .map b{margin-right:6px}
 body[data-scheme=keyboard] .for-deck,body[data-scheme=deck] .for-keyboard{display:none}
