@@ -109,6 +109,9 @@ export function sense(camera,tof,beams,canvas,lit){
   return {rows:8,cols:8,distance_mm,status}
 }
 
+// The duck touches an obstacle when its trunk is this close to one.
+const trunk=new T.Vector3()
+export function bumped(){return !!sample&&boxes.some(b=>b.distanceToPoint(trunk.set(x,y,b.getCenter(trunk).z))<.1)}
 export function action(name){worker?.postMessage({action:name})}
 const ball=new T.Mesh(new T.SphereGeometry(.035,24,16),new T.MeshStandardMaterial({color:0xb536ff}))
 const spot=new T.Mesh(new T.SphereGeometry(.013),new T.MeshBasicMaterial({color:0xff162e}))

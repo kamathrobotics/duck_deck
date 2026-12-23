@@ -123,3 +123,5 @@ footer #vitals{display:flex;flex-direction:column;justify-content:center;align-i
 #tester li[data-bind]{cursor:pointer}
 #tester li.binding{outline:2px solid var(--gold)}
 #unbind{margin-left:auto;margin-right:8px}
+footer #vitals[hidden]{display:none}
+footer #vitals[hidden]+.brand{margin-left:auto}

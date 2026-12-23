@@ -43,6 +43,8 @@ Tap the active mode again to turn it off. A live behavior starts from an armed s
 
 Controls lets you remap: tap a box, then press the new key or button, or move the other stick. An input that is already used is refused. Tap the box twice (or press Backspace) to unbind an action and free its input. Stop, Policy and Motors cannot be unbound. Reset all restores the defaults. The choice is saved in the browser. Controls switches between **Keyboard** and **Game Controller**. Keyboard is the default. Game Controller is the default on a Deck: Steam's browser, a 1280×800 Linux screen, or when any standard gamepad connects. Your choice is saved.
 
+The controller rumbles for a fall (one long pulse), a collision (one short pulse), a low battery (two) and a lost robot connection (three). The simulator detects a touch with an obstacle. A real robot does not report collisions, so Duck Deck rumbles when you drive forward with something within 10 cm.
+
 Open Controls, move a stick, and release all controls before tapping Done. On a Chrome Flatpak that cannot discover a pad, give Chrome read-only udev access with `flatpak override --user --filesystem=/run/udev:ro com.google.Chrome`, then fully exit and reopen Chrome. Use a Steam Input gamepad layout with your preferred trackpad and rear mouse bindings.
 
 The mapping follows the [Microduck robot pad](https://github.com/pollen-robotics/microduck/blob/main/docs/robot/cheatsheet.md#gamepad-configd). Start, Select and Home are not mapped yet.

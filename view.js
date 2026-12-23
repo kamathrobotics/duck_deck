@@ -1,6 +1,6 @@
 import {floorMap} from './floor-map.js'
-import {action,mapGrid,record,mark,markers,target,surroundings,step,restart,sense} from './simulation.js'
-window.practice={step,restart,action,mapGrid,record,mark,get target(){return target}}
+import {action,mapGrid,record,mark,markers,target,surroundings,step,restart,bumped,sense} from './simulation.js'
+window.practice={step,restart,action,bumped,mapGrid,record,mark,get target(){return target}}
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'

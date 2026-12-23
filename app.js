@@ -20,7 +20,7 @@ function render(){
   const simulatedDepth=window.updateScene?.(s,model,now()-lastDepth<1200?latest:null,demo,command[2])
   if(simulatedDepth)depth(simulatedDepth)
   // A session swaps the address box for the link status and battery.
-  $('host').hidden=!!session;$('batt').hidden=!session
+  $('host').hidden=!!session;$('batt').hidden=!session;$('vitals').hidden=!session
   $('connect').dataset.link=!session?'off':session.ready?'on':'wait'
   show('power',fmt(b?.percent)+'%')
   $('batt').querySelector('u').style.width=(b?.percent||0)+'%'
@@ -39,7 +39,7 @@ function render(){
 function flags(){
   return Object.entries({limp:'Limp',fallen:'Fallen',picked_up:'Picked up'}).filter(([k])=>state.safety?.[k]).map(([,label])=>label).join(' · ')
 }
-let wasFallen=false,stopped=false,mouth=0,light=false,triggerLocked=true
+let stopped=false,mouth=0,light=false,triggerLocked=true
 let simReady=false,simStopped=false
 let gaze=[0,0,0,0],bodyPose=[0,0] // pitch, yaw, neck, roll; height and lean
 function simulate(){
@@ -258,7 +258,7 @@ function receive(s,msg){
   if(name==='robot.enable')show('note',result.reason||'Policy updated')
 }
 $('connect').onclick=()=>{
-  if(session)return reset('Disconnected')
+  if(session){linked=false;return reset('Disconnected')} // chosen, so no warning
   const host=$('host').value.trim()
   if(!/^[a-z0-9._-]+$/i.test(host))return show('note','Enter the robot IP')
   reset('Connecting to '+host)
@@ -574,6 +574,30 @@ function loseInput(){
 for(const event of ['blur','pagehide','gamepaddisconnected'])addEventListener(event,loseInput)
 document.onvisibilitychange=()=>{if(document.hidden)loseInput()}
 setInterval(()=>{if(session?.ready){rpc('robot.health');rpc('robot.policies')}},2000)
+// Rumble once when a warning starts. The pulses tell the warnings apart: [count, milliseconds].
+const pulses={fall:[1,500],collision:[1,150],battery:[2,250],link:[3,150]}
+const warned={},buzzed={}
+let linked=false
+function warn(device){
+  const live=!!session?.ready&&now()-lastState<850, percent=health.battery?.percent
+  if(live)linked=true
+  const on={
+    fall:!!state.safety?.fallen,
+    link:linked&&!live,
+    battery:percent===undefined?!!warned.battery:percent<=20,
+    // The robot reports no contact, so a live duck warns when driving at something within 10 cm.
+    collision:demo?window.practice.bumped():command[0]>0&&now()-lastDepth<500&&
+      !!latest?.distance_mm.some((mm,i)=>i<48&&i%8>=1&&i%8<=6&&mm>0&&mm<100)
+  }
+  for(const [kind,[count,ms]] of Object.entries(pulses)){
+    if(on[kind]&&!warned[kind]&&device&&!(now()-buzzed[kind]<1000)){
+      buzzed[kind]=now()
+      for(let i=0;i<count;i++)setTimeout(()=>device.vibrationActuator
+        ?.playEffect('dual-rumble',{duration:ms,strongMagnitude:1,weakMagnitude:.5}).catch(()=>{}),i*(ms+150))
+    }
+    warned[kind]=on[kind]
+  }
+}
 let lastTick=now()
 function tick(){
   const t=now(),device=pad(),blocked=controller.blocked(device),p=blocked?null:device
@@ -590,9 +614,7 @@ function tick(){
     if(t-lastHealth>5000)health={}
     if(session.dc?.bufferedAmount>4096)return reset('Connection too slow')
   }
-  // Rumble once when the duck falls.
-  if(state.safety?.fallen&&!wasFallen)p?.vibrationActuator?.playEffect('dual-rumble',{duration:400,strongMagnitude:1,weakMagnitude:.5}).catch(()=>{})
-  wasFallen=!!state.safety?.fallen
+  warn(device) // not p: a warning must not wait for the controls to be released
   if(armed&&(!ready()||t-lastTick>400||!document.hasFocus()))stop('Disarmed · Check link & safety')
 
   lastTick=t
