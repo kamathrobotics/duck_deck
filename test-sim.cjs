@@ -15,7 +15,7 @@ const path=require('node:path')
     assert.equal(await p.locator('#angles,#opacity').count(),0)
     const skills=()=>p.locator('#skills button').allTextContents()
     assert.equal(await p.evaluate(()=>scheme),'keyboard')
-    assert.deepEqual(await skills(),['Forward roll'])
+    assert.deepEqual(await skills(),['Roll'])
     const key=async(k,mode)=>{await p.keyboard.press(k);await p.waitForFunction(m=>state.policy===m,mode,{timeout:15000})}
     await key('t','sit');await p.waitForTimeout(600);await key('t','walk')
     await p.waitForTimeout(600);await key('u','kick_left');await p.waitForFunction(()=>state.policy==='walk')
@@ -61,19 +61,25 @@ const path=require('node:path')
     assert.equal(await following(),'false')
     await p.click('#follow')
     assert.equal(await following(),'true')
-    // Top view has no rotation, so a drag must not leave Follow.
+    // Top view can be turned by hand. Follow stays on.
     await p.click('#top')
-    assert.equal(await p.getAttribute('#top','aria-pressed'),'true')
+    assert.equal(await p.textContent('#top'),'3D view')
     await p.mouse.move(640,450);await p.mouse.down();await p.mouse.move(730,480);await p.mouse.up()
     assert.equal(await following(),'true')
+    await p.waitForTimeout(2000)
+    await p.screenshot({path:'top.png'})
     await p.click('#top')
-    assert.equal(await p.getAttribute('#top','aria-pressed'),'false')
+    assert.equal(await p.textContent('#top'),'Top view')
     // Look at: a tap on the right of the camera turns the head right, and it stays there.
     // An emote moves the head and ends by itself.
     await p.click('[data-emote=curious]')
     await p.waitForFunction(()=>gesture==='curious'&&gaze.some(v=>Math.abs(v)>.1))
     await p.waitForFunction(()=>!gesture&&gaze.every(v=>v===0),null,{timeout:30000})
+    // The camera card minimizes, and Look at opens it again.
+    await p.click('#pip summary')
+    assert.equal(await p.isVisible('#arena'),false)
     await p.click('#look')
+    assert.equal(await p.isVisible('#arena'),true)
     const view=await p.locator('#arena').boundingBox()
     await p.mouse.click(view.x+view.width*.9,view.y+view.height/2)
     await p.waitForFunction(()=>gaze[1]<-.2&&command.every(v=>v===0))
@@ -121,10 +127,20 @@ const path=require('node:path')
     assert(await p.evaluate(()=>practice.mapGrid().cells.split('').every(c=>c==='?')),'Mapped before Mapping was on')
     assert(await p.evaluate(()=>!window.scanOverlay))
     await p.click('#mapToggle')
-    await p.waitForFunction(()=>document.querySelector('#mapStatus').textContent.includes('Floor map'))
+    await p.waitForTimeout(500)
     assert(await p.evaluate(()=>['#','.','?'].every(cell=>practice.mapGrid().cells.includes(cell))))
     await p.click('#mapToggle')
-    assert.equal(await p.textContent('#mapStatus'),'')
+    // Idle life starts by itself, leaves the legs alone, and any action or teleop ends it.
+    await p.waitForFunction(()=>gaze.some(v=>Math.abs(v)>.02)&&!command.some(Boolean),null,{timeout:8000})
+    await p.waitForFunction(()=>idleEmote&&gesture,null,{timeout:30000})
+    assert.equal(await p.isEnabled('[data-emote=sad]'),true)
+    assert.equal(await p.locator('#activity,#mapStatus').count(),0)
+    await p.click('[data-emote=sad]')
+    await p.waitForFunction(()=>gesture==='sad'&&!idleEmote)
+    await p.waitForFunction(()=>idleEmote&&gesture,null,{timeout:40000})
+    await p.keyboard.down('KeyW')
+    await p.waitForFunction(()=>!gesture&&command.some(Boolean))
+    await p.keyboard.up('KeyW')
     await p.click('[data-mode=explore]')
     assert.equal(await p.getAttribute('#mapToggle','aria-pressed'),'true')
     await p.click('[data-mode=explore]')
@@ -187,7 +203,7 @@ const path=require('node:path')
     assert(await p.evaluate(()=>controller.blocked(pad())&&command.every(x=>!x)&&!mouth))
     await p.evaluate(()=>{mockPad.axes=[0,0,0,0];mockPad.buttons=[]})
     await p.waitForFunction(()=>!controller.blocked(pad()))
-    assert.deepEqual(await p.locator('#skills button').allTextContents(),['Forward roll'])
+    assert.deepEqual(await p.locator('#skills button').allTextContents(),['Roll'])
     // Start: tap toggles the policy, a 1.5 s hold is home pose. Select: a 2 s hold toggles motors.
     const press=async(button,ms)=>{
       await p.evaluate(i=>mockPad.buttons[i]={pressed:true},button);await p.waitForTimeout(ms)
@@ -203,6 +219,15 @@ const path=require('node:path')
     assert.equal(await p.evaluate(()=>state.policy),'walk','A short Select press did something')
     await press(8,2200);await mode('limp')
     await press(8,2200);await mode('held')
+    // Power off: a 5 s Select hold. The simulator ignores it and the motors stay as they are.
+    await press(8,5300);await p.waitForTimeout(300)
+    assert.equal(await p.evaluate(()=>state.policy),'held','A power off hold switched the motors')
+    assert.deepEqual(await p.evaluate(()=>{
+      const sent=[],real=[demo,session,rpc]
+      demo=false;session={ready:true};rpc=m=>sent.push(m)
+      runPower('off');[demo,session,rpc]=real
+      return sent
+    }),['robot.shutdown'])
     await press(9,150);await mode('walk')
     assert.equal(await p.locator('#modes button').count(),4)
     for(const [button,axis] of [[4,0],[5,1]]){
@@ -239,9 +264,12 @@ const path=require('node:path')
     await p.evaluate(()=>{
       state.odom={position:[0,0,0],yaw:0}
       const {id}=sent.find(m=>m.method==='map.grid')
+      const set=floorOverlay.set
+      floorOverlay.set=(...a)=>{window.mapDrawn=true;return set(...a)}
       receive(session,{id,result:{width:2,height:1,cells:'.#',res_m:.05,origin:[0,0],pose:{x:0,y:0,yaw:0}}})
+      floorOverlay.set=set
     })
-    assert.match(await p.textContent('#mapStatus'),/Floor map/)
+    assert(await p.evaluate(()=>window.mapDrawn),'Live map was not drawn')
     await p.click('#mapToggle')
     for(const mode of ['laser','soccer','explore']){
       await p.click('[data-mode='+mode+']')

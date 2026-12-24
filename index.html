@@ -4,30 +4,30 @@
 <title>Duck Deck</title>
 <link rel="icon" type="image/svg+xml" href="assets/kamath_robotics_favicon.svg">
 <link rel="stylesheet" href="style.css">
-<!-- Picture-in-picture camera: the simulator draws into #arena, a real robot plays in #video. -->
+<!-- Camera card: the simulator draws into #arena, a real robot plays in #video. Tap the title to minimize it. -->
+<details open id="pip"><summary>Camera</summary>
 <canvas hidden id="arena" width="640" height="420"></canvas>
 <video hidden id="video" autoplay muted playsinline></video>
+</details>
 <canvas id="world"></canvas>
 <header><strong>DUCK <i>DECK</i></strong>
 <div id="link"><input id="host" aria-label="Robot IP" placeholder="Robot IP"><button id="connect">Connect</button><b id="status"></b><span id="batt" title="Robot battery" hidden><i><u></u></i><span id="power"></span></span></div><button id="vol" popovertarget="volbox" aria-label="Volume" title="Volume"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w1" d="M16 9.5a3.5 3.5 0 0 1 0 5"/><path class="w2" d="M18.5 7a7 7 0 0 1 0 10"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><div id="volbox" popover><input id="volume" type="range" min="0" max="100" step="5" aria-label="Volume level"><b id="volText"></b></div><button id="pad" aria-haspopup="dialog" aria-label="Controls" title="Controls"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M15 4v4M4 12h3M11 12h9M9 10v4M4 18h11M19 18h1M17 16v4"/></svg></button><button id="full" aria-label="Fullscreen" title="Fullscreen"><svg class="icon enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="icon leave" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></header>
 <aside>
-<details open><summary>View</summary><div class="views"><button id="follow" aria-pressed="false">Follow</button><button id="top" aria-pressed="false">Top view</button></div>
-<div class="opts"><label><input id="cloud" type="checkbox" checked>ToF points</label><label><input id="rays" type="checkbox">Rays</label><label><input id="image" type="checkbox" checked>Camera</label><label><input id="floor" type="checkbox" checked>Grid</label></div>
+<details open><summary>View</summary><div class="views"><button id="follow" aria-pressed="false">Follow</button><button id="top">Top view</button></div>
+<div class="opts"><label><input id="cloud" type="checkbox" checked>ToF points</label><label><input id="rays" type="checkbox">Rays</label></div>
 </details>
 <details open id="actions"><summary>Actions</summary>
 <div class="grid"><div id="skills"></div>
 <button id="look" aria-pressed="false">Look at</button>
 <div id="modes">
-<button data-mode="explore">Explore</button><button data-mode="laser">Laser track</button>
+<button data-mode="explore">Explore</button><button data-mode="laser">Laser</button>
 <button data-mode="soccer">Football</button><button id="mapToggle" aria-pressed="false">Mapping</button>
 </div></div>
-<small id="activity" role="status">Loading simulation…</small>
-<small id="mapStatus" role="status"></small>
 </details>
 <details open id="emotes"><summary>Emotes</summary><div id="emoteList"></div></details>
 
 </aside>
-<div id="legend"><span>●</span> &lt;20 cm　<b>●</b> 20–35 cm　<i>●</i> ≥35 cm</div>
+<div id="legend">distance 0.1 m <i></i> 4 m</div>
 <div id="motion"></div>
 <footer><button id="arm">Arm drive</button><div id="guide"><span id="controls">Head + Drive</span><br><span id="note">Loading simulation…</span></div>
 <select id="speed" aria-label="Drive speed"><option value=".25">25%</option><option value=".5">50%</option><option value="1">100%</option></select>
@@ -54,6 +54,7 @@
 <li data-bind="keys KeyP"><b>P</b> <span>Policy</span></li>
 <li data-bind="keys KeyH"><b>H</b> <span>Home</span></li>
 <li data-bind="keys KeyM"><b>M</b> <span>Motors</span></li>
+<li data-bind="keys KeyZ"><b>Z</b> <span>Power off</span></li>
 <li data-bind="keys Space"><b>Space</b> <span>Stop</span></li>
 <li data-bind="keys ArrowUp"><b>↑</b> <span>Head mode</span></li>
 <li data-bind="keys ArrowDown"><b>↓</b> <span>Body mode</span></li>
@@ -77,7 +78,7 @@
 <li id="btn10" data-bind="button 10"><b>LJoy click</b> <span>Kick left</span></li>
 <li id="btn11" data-bind="button 11"><b>RJoy click</b> <span>Kick right</span></li>
 <li id="btn9" data-bind="button 9"><b>Start / R5</b> <span>Policy · hold: Home</span></li>
-<li id="btn8" data-bind="button 8"><b>Select / L5</b> <span>hold: Motors</span></li>
+<li id="btn8" data-bind="button 8"><b>Select / L5</b> <span>2 s: Motors · 5 s: Off</span></li>
 <li id="btn12" data-bind="button 12"><b>D-pad ↑</b> <span>Head mode</span></li>
 <li id="btn13" data-bind="button 13"><b>D-pad ↓</b> <span>Body mode</span></li>
 <li id="btn14" data-bind="button 14"><b>D-pad ←</b> <span>Drive mode</span></li>

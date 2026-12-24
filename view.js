@@ -81,6 +81,12 @@ function build(n,parent){
   n.children.forEach(child=>build(child,pivot))
 }
 build(tree,base)
+// Turbo from 0.1 to 4 m, styled as in kiwi_web. The legend in index.html shows the same scale.
+const turbo=[0x30123b,0x4686fa,0x1ae4b6,0xa2fc3c,0xfaba39,0xe4460a,0x7a0403].map(c=>new T.Color(c))
+function byDistance(m){
+  const x=Math.max(0,Math.min(1,(m-.1)/3.9))*(turbo.length-1),i=Math.min(turbo.length-2,Math.floor(x))
+  return turbo[i].clone().lerp(turbo[i+1],x-i)
+}
 const tof=group(base),cam=group(base)
 const sensor=group(tof)
 const dots=new T.InstancedMesh(new T.SphereGeometry(.005,12,8),new T.MeshBasicMaterial({fog:false}),64)
@@ -144,7 +150,7 @@ function update(s,model,frame,demo,turn=0){
       if(![5,9].includes(frame.status[i])||mm<=0||!directions[i]||n>=64)return
       const end=new V(...directions[i]).multiplyScalar(mm/1000)
       dots.setMatrixAt(n,new T.Matrix4().makeTranslation(end.x,end.y,end.z))
-      dots.setColorAt(n,new T.Color(mm<200?0xff5476:mm<350?0xffb043:0x42ebfc))
+      dots.setColorAt(n,byDistance(mm/1000))
       rays.geometry.attributes.position.setXYZ(n*2+1,end.x,end.y,end.z);n++
     })
     dots.count=n;dots.instanceMatrix.needsUpdate=true
@@ -153,10 +159,9 @@ function update(s,model,frame,demo,turn=0){
   }
   const video=el('video')
   // The camera is a picture-in-picture: the simulator's render or the robot's video.
-  el('arena').hidden=!(demo&&el('image').checked)
-  video.hidden=!(!demo&&el('image').checked&&video.readyState>=2)
+  el('arena').hidden=!demo
+  video.hidden=!(!demo&&video.readyState>=2)
   video.style.transform=`rotate(${video.dataset.rotation||0}deg)`
-  grid.visible=el('floor').checked
 
   if(demo)return frame
 }
@@ -177,6 +182,7 @@ function behindDuck(yaw){
 function follow(on){
   following=on
   orbit.zoomToCursor=orbit.enablePan=!on
+  restUntil=0
   el('follow').setAttribute('aria-pressed',String(on))
   if(on){filtered=bearing=heading;tracking=false;homing=true}
 }
@@ -192,6 +198,8 @@ function syncPosition(x,y){
     offset.set(lastPosition.x-x,lastPosition.y-y,0)
     orbit.target.add(offset)
     eye.position.add(offset)
+    topOrbit.target.add(offset)
+    topEye.position.add(offset)
   }
   lastPosition={x,y}
 }
@@ -220,22 +228,44 @@ function chase(){
   eye.lookAt(orbit.target)
 }
 el('follow').onclick=()=>follow(!following)
-// Top view: a flat 2D map view, centred on the duck. Follow keeps the duck's front up. Zoom only.
+// Top view, as in kiwi_web: a flat map that you can turn, pan and zoom. With Follow on, the duck's
+// front starts up, and 1.5 s after you let go the view glides back, keeping your angle and zoom.
 const topEye=new T.OrthographicCamera(-1,1,1,-1,.1,20)
-const topZoom=new OrbitControls(topEye,renderer.domElement)
-topZoom.enabled=topZoom.enableRotate=topZoom.enablePan=false
-topZoom.minZoom=.4;topZoom.maxZoom=4
-topZoom.touches.TWO=T.TOUCH.DOLLY_PAN
-let topView=false
+topEye.up.copy(up)
+const topOrbit=new OrbitControls(topEye,renderer.domElement)
+topOrbit.enabled=false
+topOrbit.screenSpacePanning=true
+topOrbit.minPolarAngle=topOrbit.maxPolarAngle=.001
+topOrbit.minZoom=.4;topOrbit.maxZoom=4
+topOrbit.touches.TWO=T.TOUCH.DOLLY_PAN
+let topView=false,turned=0,held=null,restUntil=0
+// The direction that is up on the screen.
+const topYaw=()=>Math.atan2(topOrbit.target.y-topEye.position.y,topOrbit.target.x-topEye.position.x)
+function aimTop(yaw){
+  topEye.position.set(topOrbit.target.x-Math.cos(yaw)*.005,topOrbit.target.y-Math.sin(yaw)*.005,topOrbit.target.z+5)
+  topEye.lookAt(topOrbit.target)
+}
+topOrbit.addEventListener('start',()=>{held??=topYaw()})
+topOrbit.addEventListener('end',()=>{
+  if(held!==null)turned=wrap(turned+topYaw()-held)
+  held=null;restUntil=performance.now()+1500
+})
 el('top').onclick=()=>{
   topView=!topView
-  topZoom.enabled=topView;orbit.enabled=!topView
-  el('top').setAttribute('aria-pressed',String(topView))
+  topOrbit.enabled=topView;orbit.enabled=!topView
+  el('top').textContent=topView?'3D view':'Top view'
+  if(!topView){if(following)follow(true);return}
+  turned=0;held=null;restUntil=0
+  topEye.zoom=1;topEye.updateProjectionMatrix()
+  topOrbit.target.copy(base.position)
+  aimTop(following?bearing:0)
 }
 function lookDown(){
-  topEye.position.copy(base.position);topEye.position.z+=5
-  topEye.up.set(following?Math.cos(bearing):1,following?Math.sin(bearing):0,0)
-  topEye.lookAt(base.position)
+  if(!following||held!==null||performance.now()<restUntil)return
+  offset.copy(base.position).sub(topOrbit.target).multiplyScalar(.1)
+  topOrbit.target.add(offset);topEye.position.add(offset)
+  const yaw=topYaw()
+  aimTop(yaw+wrap(bearing+turned-yaw)*.2)
 }
 let canPush=false,tap=null
 const surface=renderer.domElement
@@ -269,7 +299,7 @@ function resize(){
 }
 resize();addEventListener('resize',resize)
 renderer.setAnimationLoop(()=>{
-  orbit.update()
+  if(topView)topOrbit.update();else orbit.update()
   chase()
   if(topView)lookDown()
   renderer.render(scene,topView?topEye:eye)

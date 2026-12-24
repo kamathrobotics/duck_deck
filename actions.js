@@ -1,17 +1,16 @@
 // Actions share labels across modes, never a transport. Only the simulator
 // accepts scene clicks. Head gestures use the same commands as the right stick.
-const skillLabels={sit_toggle:'Sit / stand',ground_pick:'Ground pick',kick_left:'Kick left',kick_right:'Kick right',roulade:'Forward roll',excited:'Excited',yes:'Yes',no:'No'}
-const modeLabels={explore:'Explore',laser:'Laser track',soccer:'Football'}
+const skillLabels={sit_toggle:'Sit / stand',ground_pick:'Ground pick',kick_left:'Kick left',kick_right:'Kick right',roulade:'Roll',excited:'Excited',yes:'Yes',no:'No'}
+const modeLabels={explore:'Explore',laser:'Laser',soccer:'Football'}
 const routes={explore:'robot.autonomous',laser:'robot.laserTrack',soccer:'robot.soccer'}
-let seated=null,auto='',mapTime=0,actionWait=0,turnUntil=0,kickAfter=0,feedback='',until=0
-function feedbackFor(msg){feedback=msg;until=performance.now()+2400}
+let seated=null,auto='',mapTime=0,actionWait=0,turnUntil=0,kickAfter=0
 let gesture='',gestureStart=0
 function toggleLight(){
   if(demo)light=!light
   else if(session?.ready)rpc('robot.flashlight',{toggle:true})
 }
 function flashlight(){
-  if(actionAllowed()&&!auto&&!gesture&&now()>=actionWait)toggleLight()
+  if(actionAllowed()&&!auto&&!busy()&&now()>=actionWait)toggleLight()
 }
 const motorsOn=()=>demo?state.policy!=='limp':!!state.safety&&!state.safety.limp
 const policyOn=()=>motorsOn()&&!['held','homing'].includes(state.policy)
@@ -25,10 +24,19 @@ function canPower(name){
   if(!demo&&(state.safety.fallen||state.safety.picked_up))return false
   return name!=='home'||!isSeated()
 }
-// Policy on/off, motors on/off and home pose. `ask` confirms a click on a real robot;
+// Policy on/off, motors on/off, home pose and power off. `ask` confirms a click on a real robot;
 // a gamepad hold is its own confirmation.
 function runPower(name,ask){
-  if(!canPower(name))return feedbackFor('Not available now')
+  if(name==='off'){
+    // Nothing to power off in the simulator. A robot sits down first, then switches itself off.
+    if(demo||!session?.ready)return
+    if(ask&&!confirm('Power off the robot? It sits down and switches off. You must switch it on by hand.'))return
+    clearAuto()
+    if(armed)stop('Drive disarmed')
+    rpc('robot.shutdown')
+    return
+  }
+  if(!canPower(name))return
   const off=name==='motors'?motorsOn():name==='policy'&&policyOn()
   const label=name==='home'?'Home pose':(name==='motors'?'Motors ':'Policy ')+(off?'off':'on')
   if(ask&&!demo&&!(name==='policy'&&off)&&!confirm(label+'? The robot will move. Keep the area clear.'))return
@@ -38,13 +46,12 @@ function runPower(name,ask){
   else if(name==='policy')rpc('robot.enable',{on:!off})
   else if(name==='motors')rpc(off?'robot.rest':'robot.init')
   else{if(policyOn())rpc('robot.enable',{on:false});rpc('robot.init')}
-  feedbackFor(label)
 }
 // Look at: tap the camera picture and the head turns there. It stays until you move the head or stop.
 let looking=false,lookHead=null // pitch, yaw
 function setLooking(on){
   looking=on;lookHead=null
-  if(on)$('image').checked=true
+  if(on)$('pip').open=true
   $('look').setAttribute('aria-pressed',String(on))
   document.body.classList.toggle('looking',on)
 }
@@ -60,9 +67,8 @@ function lookTap(e){
   cancelGesture()
   lookHead=[turn(gaze[0],Math.atan(2*y*tall),.55),turn(gaze[1],-Math.atan(2*x*tall*w/h),1.1)]
 }
-// Emotes: the robot's own emotions, then three of its sounds.
-const emotes={angry:'Angry',curious:'Curious',defiant:'Defiant',devastated:'Devastated',impatient:'Impatient',laugh:'Laugh',mmh:'Mmh',mock:'Mock',sad:'Sad',yes_fast:'Yes fast'}
-const calls={greet:'Greet',coo:'Coo',alarm:'Honk'}
+// Emotes: the robot's own emotions.
+const emotes={angry:'Angry',curious:'Curious',defiant:'Defiant',impatient:'Impatient',laugh:'Laugh',mmh:'Mmh',mock:'Mock',sad:'Sad',yes_fast:'Yes fast'}
 let emoteSound=null,emoteMouth=0
 function playSound(name){
   emoteSound?.pause()
@@ -71,13 +77,8 @@ function playSound(name){
   emoteSound.play().catch(()=>{})
 }
 function runEmote(name){
-  if(!calls[name]){
-    runSkill(name)
-    if(demo&&gesture===name)playSound(name)
-    return
-  }
-  if(demo)playSound(name)
-  else if(session?.ready)rpc('robot.sound',{tag:name})
+  runSkill(name)
+  if(demo&&gesture===name)playSound(name)
 }
 // The simulator plays an emotion's keyframes. A robot plays its own.
 // ponytail: the simulator has no body pitch, so that part of an emotion is not shown.
@@ -86,21 +87,52 @@ function emoteAim(elapsed){
   if(i<0){gesture='';emoteMouth=0;return [0,0]}
   const a=frames[Math.max(0,i-1)],b=frames[i],k=(elapsed-a[0])/(b[0]-a[0]||1)
   const at=n=>a[n]+(b[n]-a[n])*Math.max(0,k)
-  if(a[7]){gesture='';emoteMouth=0;window.practice.action('sit_toggle');return [0,0]}
   bodyPose=[at(5),0]
   emoteMouth=at(6)
   return [at(1),at(2),at(3),at(4)]
 }
+// Idle life: with no input the duck looks around and now and then says something. It never
+// drives the legs. Any input ends it at once, and it comes back after a short quiet.
+const idleAfter=2000
+let idleHead=[0,0,0,0],idleTo=[0,0,0,0],glanceAt=0,emoteAt=0,quietUntil=0,idleEmote=false
+const busy=()=>!!gesture&&!idleEmote
+function wake(){
+  quietUntil=now()+idleAfter;emoteAt=quietUntil+4000;glanceAt=0;idleHead=[0,0,0,0]
+  if(idleEmote&&gesture)cancelGesture()
+}
+function idleAim(){
+  const t=now(),any=limit=>(Math.random()*2-1)*limit
+  if(t<quietUntil||isSeated()||looking)return [0,0]
+  if(t>=emoteAt){
+    emoteAt=t+8000+Math.random()*12000
+    const calm=['curious','mmh'].filter(name=>installed.has(name))
+    const name=calm[Math.floor(Math.random()*calm.length)]
+    if(name){
+      startSkill(name);actionWait=0
+      // A robot plays the emotion itself: send no head commands until it ends.
+      if(!demo)quietUntil=t+emoteFrames[name].at(-1)[0]*1000+500
+      else if(gesture===name){idleEmote=true;playSound(name)}
+      return [0,0]
+    }
+  }
+  if(t>=glanceAt){glanceAt=t+2000+Math.random()*3000;idleTo=[any(.2),any(.6),0,any(.15)]}
+  return idleHead=idleHead.map((v,i)=>v+(idleTo[i]-v)*.04)
+}
 function cancelGesture(){
   if(gesture)emoteSound?.pause()
-  gesture=''
+  gesture='';idleEmote=false
   emoteMouth=0
   lookHead=null
 }
-function gestureAim({drive,head}){
+function gestureAim({drive,head,body=[]}){
+  if([drive,head,body].some(axes=>axes.some(Boolean)))wake()
   if(head.some(Boolean))lookHead=null
   else if(lookHead&&!gesture)return lookHead
-  if(!gesture)return head
+  if(busy())quietUntil=now()+idleAfter
+  if(!gesture){
+    const idle=actionAllowed()&&!auto&&!(!demo&&liveMode())&&!drive.some(Boolean)&&!head.some(Boolean)
+    return idle?idleAim():head
+  }
   if(!actionAllowed()||!document.hasFocus()||document.hidden||drive.some(Boolean)||head.some(Boolean)||
     (demo?state.policy!=='walk':seated||liveMode())){
     cancelGesture()
@@ -123,9 +155,15 @@ let installed=new Set(),skillNames=[]
 // 'keyboard' shows every action on screen. 'deck' hides the ones on the gamepad.
 let scheme='keyboard'
 function runSkill(name){
+  wake()
+  // A robot plays the action itself: stay quiet while it does.
+  if(!demo)quietUntil=now()+(emoteFrames[name]?.at(-1)[0]*1000||3000)+idleAfter
+  startSkill(name)
+}
+function startSkill(name){
   if(!actionAllowed()||auto||gesture||now()<actionWait||(!demo&&liveMode()))return
-  if(name!=='sit_toggle'&&(demo?state.policy==='sit':seated))return feedbackFor('Stand up first')
-  if(!installed.has(name))return feedbackFor('Action unavailable · '+(skillLabels[name]||name))
+  if(name!=='sit_toggle'&&(demo?state.policy==='sit':seated))return
+  if(!installed.has(name))return
   if(demo&&(emotions.includes(name)||emoteFrames[name]))startGesture(name)
   else if(demo)window.practice.action(name)
   else rpc('robot.do',{skill:name})
@@ -134,7 +172,7 @@ function runSkill(name){
 function installSkills(names=skillNames){
   skillNames=names
   installed=new Set(names)
-  names=names.filter(name=>!Object.values(padSkills).includes(name)&&!emotes[name]) // pad, keyboard and Emotes have these
+  names=names.filter(name=>!Object.values(padSkills).includes(name)&&!emotes[name]&&name!=='devastated') // pad, keyboard and Emotes have these; devastated is left out
   const buttons=names.map(name=>{
     const button=document.createElement('button')
     button.dataset.skill=name
@@ -161,7 +199,7 @@ function clearAuto(){
   auto=''
 }
 function resetActions(){
-  gesture='';setLooking(false);seated=null;auto='';feedback='';until=actionWait=turnUntil=kickAfter=mapTime=0
+  gesture='';idleEmote=false;wake();setLooking(false);seated=null;auto='';actionWait=turnUntil=kickAfter=mapTime=0
   setMapping(false)
   installSkills(demo?Object.keys({...skillLabels,...emotes}):[])
 }
@@ -173,12 +211,11 @@ function setMapping(on){
   window.practice.record(on)
   window.floorOverlay.clear()
   $('mapToggle').setAttribute('aria-pressed',String(on))
-  show('mapStatus',on?'Waiting for map…':'')
   if(on&&!demo)rpc('map.status')
 }
 function bindActions(){
   resetActions()
-  $('emoteList').replaceChildren(...Object.entries({...emotes,...calls}).map(([name,label])=>{
+  $('emoteList').replaceChildren(...Object.entries(emotes).map(([name,label])=>{
     const button=document.createElement('button')
     button.dataset.emote=name
     button.textContent=label
@@ -191,6 +228,7 @@ function bindActions(){
     const name=button.dataset.mode
     button.onclick=()=>{
       if(name===auto||(!demo&&name===liveMode())){clearAuto();return}
+      wake()
       if(!actionAllowed()||gesture||auto||(!demo&&liveMode()))return
       auto=name;turnUntil=kickAfter=0
       if(name==='explore'&&!mapping)setMapping(true)
@@ -211,7 +249,6 @@ window.simTap=point=>{
   if(state.policy!=='walk')return
   if(auto!=='explore')clearAuto()
   window.practice.action('push')
-  feedbackFor('Duck pushed')
 }
 function autonomousInput(){
   const {position:[x,y],yaw}=state.odom
@@ -237,29 +274,18 @@ function updateActions(){
   const running=auto||(!demo&&liveMode())||''
   const sitting=demo?state.policy==='sit':seated===true
   for(const b of $('skills').children){
-    b.disabled=!actionAllowed()||!!gesture||!!running||now()<actionWait||sitting&&b.dataset.skill!=='sit_toggle'
+    b.disabled=!actionAllowed()||busy()||!!running||now()<actionWait||sitting&&b.dataset.skill!=='sit_toggle'
   }
   for(const b of $('emoteList').children){
     const name=b.dataset.emote
-    b.disabled=calls[name]?!demo&&!session?.ready:!installed.has(name)||!actionAllowed()||!!gesture||!!running||sitting||now()<actionWait
+    b.disabled=!installed.has(name)||!actionAllowed()||busy()||!!running||sitting||now()<actionWait
   }
   $('look').disabled=!actionAllowed()||!!running
   for(const b of document.querySelectorAll('[data-mode]')){
     const selected=b.dataset.mode===running
     b.setAttribute('aria-pressed',String(selected))
-    b.disabled=!selected&&(!actionAllowed()||sitting||!!gesture||!!running)
+    b.disabled=!selected&&(!actionAllowed()||sitting||busy()||!!running)
   }
-  const paused=demo&&running==='explore'&&(!document.hasFocus()||document.hidden)?'Explore paused · Return to this window':
-    demo&&running==='explore'&&state.safety?.fallen?'Explore paused · Recovering':''
-  const posture={held:'Policy off',limp:'Motors off',fallen:'Fallen · Settling',stand:'Recovering balance',walk:'Tap the duck to tip it over',
-    sit:'Seated · Press '+(scheme==='deck'?remap.button(0):keyName(remap.key('KeyT')))+' to stand',rise:'Standing up'}[state.policy]
-  const status=gesture?'Head gesture · Move a stick to cancel':paused||
-    (running==='laser'&&demo?'Laser track on · Tap the floor to aim':
-    running?modeLabels[running]+' on · Select again to stop':
-    looking&&actionAllowed()?'Tap the camera picture to look there':
-    demo?posture||skillLabels[state.policy]||'Loading simulation…':
-    !session?.ready?'Connect to a robot':armed?'Ready for actions':'Arm drive to use actions')
-  show('activity',now()<until?feedback:status)
   $('mapToggle').disabled=demo?!simReady:!session?.ready
   if(mapping&&now()>mapTime){
     mapTime=now()+(demo?200:1500)
@@ -270,5 +296,5 @@ function updateActions(){
 }
 function drawMap(grid){
   if((!demo&&!session?.ready)||!mapping)return
-  show('mapStatus',window.floorOverlay.set(grid,state.odom))
+  window.floorOverlay.set(grid,state.odom)
 }

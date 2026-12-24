@@ -22,23 +22,24 @@ summary::marker{color:var(--gold);font-size:12px}
 details[open] summary{margin-bottom:9px}
 .opts{display:grid;gap:5px}
 .views{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-#follow[aria-pressed=true],#top[aria-pressed=true]{background:var(--gold);color:#101010}
+#follow[aria-pressed=true]{background:var(--gold);color:#101010}
 .opts{grid-template-columns:1.3fr 1fr;margin:9px 0}
 label{display:flex;align-items:center;font-size:13px;gap:4px}
 input{accent-color:var(--gold)}input[type=range]{width:105px;margin-left:auto}
 .row{justify-content:space-between;color:#acb6c4;border-top:1px solid #232c35;padding:5px 0;font-size:13px}
 b,#motion,#legend,#note{font:13px monospace;color:#fff4da}
 #power b{font:bold 20px monospace}meter{width:100%;height:17px}
-#legend,#motion{pointer-events:none;text-align:center;bottom:119px;color:#b5c3cd}
-#motion{bottom:94px}#legend span{color:#ff5476}#legend b,#note{color:#ffac52}#legend i{color:#42ebfc}
+#legend,#motion{pointer-events:none;text-align:center;bottom:131px;color:#b5c3cd}
+#motion{bottom:106px}#note{color:#ffac52}
+#legend{left:50%;right:auto;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:3px 10px;background:var(--panel);border:1px solid #fff2;border-radius:10px;white-space:nowrap}
+#legend i{width:80px;height:6px;border-radius:3px;background:linear-gradient(90deg,#30123b,#4686fa,#1ae4b6,#a2fc3c,#faba39,#e4460a,#7a0403)}
 footer{bottom:12px}#guide{font-size:13px;line-height:1.7}
 @media(max-height:740px){details{padding:7px}.row{padding:3px 0}}
-#actions .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}#skills,#modes{display:contents}
+#actions .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#skills,#modes{display:contents}
 /* Look at: the camera picture takes a tap. */
 .looking #arena,.looking #video{cursor:crosshair;border-color:var(--gold)}
 #actions button{font-size:13px;padding:8px 3px;min-height:39px;overflow-wrap:anywhere}
 #actions button[aria-pressed=true]{color:#111;background:var(--gold)}
-#activity,#mapStatus{display:block;color:#ffcd86;margin-top:8px;line-height:1.4;overflow-wrap:anywhere}
 
 
 /* Deck landscape */
@@ -71,10 +72,9 @@ aside:not(.right) .row{padding-block:3px}
 #padButtons{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:13px}
 #padButtons span{padding:8px 2px}
 @media(max-height:700px){#tester{padding:8px 16px}#tester p{margin:4px 0}}
-#driveMode{display:flex;gap:4px;flex:none;font:600 12px system-ui}
-#driveMode span{padding:6px 8px;border:1px solid #29313a;border-radius:6px;opacity:.55}
-#driveMode [aria-current]{background:#ff7a2f;border-color:#ff7a2f;color:#111;opacity:1}
-@media(max-width:1150px){#driveMode span:not([aria-current]){display:none}}
+#driveMode{position:fixed;left:50%;bottom:68px;transform:translateX(-50%);display:flex;gap:4px;white-space:nowrap;font:600 12px system-ui}
+#driveMode span{padding:6px 8px;border:1px solid #29313a;border-radius:6px;background:var(--panel);color:#8d96a0}
+#driveMode [aria-current]{background:#ff7a2f;border-color:#ff7a2f;color:#111}
 .pick{display:flex;gap:8px;margin-top:10px}.pick button{flex:1}
 .map{display:grid;grid-template-columns:1fr 1fr;gap:6px;list-style:none;padding:0;margin:10px 0}
 .for-deck .map{margin-top:6px}
@@ -94,13 +94,12 @@ body[data-scheme=keyboard] .for-deck,body[data-scheme=deck] .for-keyboard{displa
 .icon{width:22px;height:22px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #full .leave,#full[aria-label^=Exit] .enter{display:none}#full[aria-label^=Exit] .leave{display:block}
 /* Same width with or without a robot, so the header does not move. */
-#link{display:flex;align-items:center;justify-content:flex-end;gap:10px;width:270px;flex:none}
+#link{display:flex;align-items:center;justify-content:flex-end;gap:inherit;width:270px;flex:none}
 #batt{display:flex;align-items:center;gap:6px;font:600 13px system-ui;color:#fff4da;min-height:40px;background:#20262c;border:1px solid #404750;border-radius:8px;padding:0 12px}#batt[hidden]{display:none}
 #batt i{position:relative;width:28px;height:14px;border:1.5px solid currentColor;border-radius:3px;padding:1.5px}
 #batt i::after{content:'';position:absolute;right:-4px;top:3px;width:2px;height:6px;background:currentColor}
 #batt u{display:block;height:100%;background:currentColor}
 .brand{flex:none}
-@media(max-width:900px){#driveMode{display:none}}
 /* Link dot on the Connect button: pink off, gold linking, green connected. The dark ring keeps it clear on orange. */
 #status{display:none}
 #connect{display:flex;align-items:center;gap:8px}
@@ -115,7 +114,7 @@ header button,#host,#batt,footer button,footer select{min-height:34px;padding-bl
 strong,header strong{font-size:29px;line-height:1.1}
 aside{top:70px;bottom:72px}
 /* Health: two lines at a fixed width, state above temperatures. */
-footer #vitals{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:0;width:195px;height:34px;line-height:17px;font-size:11px;white-space:nowrap;border-left:1px solid var(--line);padding-left:12px}
+footer #vitals{margin-left:auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:0;width:195px;height:34px;line-height:17px;font-size:11px;white-space:nowrap;border-left:1px solid var(--line);padding-left:12px}
 #health{display:block;border-left:0;padding-left:0}
 #vitals>i{display:none}
 /* The logo file has wide empty margins: crop them, then pad 12px all round. */
@@ -132,9 +131,10 @@ footer #vitals[hidden]+.brand{margin-left:auto}
 #volbox:popover-open{display:flex}
 #volume{width:180px;margin:0}#volText{min-width:4ch;text-align:right}
 /* Camera picture-in-picture: 360 px wide on the 1280 px Steam Deck screen. */
-#arena,#video{position:fixed;top:70px;right:14px;width:min(360px,28vw);aspect-ratio:640/420;height:auto;object-fit:contain;background:#000;border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 16px #0006}
+#pip{position:fixed;z-index:1;top:70px;right:14px;width:min(360px,28vw);margin:0}
+#arena,#video{display:block;width:100%;aspect-ratio:640/420;height:auto;object-fit:contain;background:#000;border:1px solid var(--line);border-radius:6px}
 #arena[hidden],#video[hidden]{display:none}
-/* A quarter turn swaps the video's sides, so shrink it to stay in the same box. */
-#video[data-rotation="90"],#video[data-rotation="270"]{width:min(236px,18.4vw);aspect-ratio:420/640;top:8px;margin:62px 62px 0 0}
+/* A quarter turn swaps the video's sides: size it so that the turned picture fills the card. */
+#video[data-rotation="90"],#video[data-rotation="270"]{width:65.625%;aspect-ratio:420/640;margin:-17.1875% auto}
 #emoteList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 #emoteList button{font-size:12px;padding:6px 2px;min-height:36px}

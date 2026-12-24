@@ -53,7 +53,6 @@ function simulate(){
     // Simulation time restarts at zero. Never reuse a previous run's turn deadline.
     turnUntil=0
     if(auto!=='explore')clearAuto()
-    feedbackFor(auto==='explore'?'Simulation reset · Resuming Explore':'Recovery timed out · Simulation reset')
   }
   state=next
   state.joints[9]=Math.max(mouth,emoteMouth)*Math.PI/6
@@ -132,6 +131,7 @@ function accessories(p){
   const l=value(6),r=value(7),amount=Math.max(l,r)
   if(amount<.05)triggerLocked=false
   else if(!document.hasFocus()||document.hidden||(!demo&&stopped)||!(demo?simReady:ready()))triggerLocked=true
+  if(amount>=.05)wake()
   beak(triggerLocked||amount<.05?0:amount)
   sounds(triggerLocked?0:l,triggerLocked?0:r)
 }
@@ -143,35 +143,32 @@ const modes={
 }
 let stickMode=15
 function chooseMode(i){
-  if(auto||(!demo&&liveMode()))return feedbackFor('Stop autonomy first')
+  if(auto||(!demo&&liveMode()))return
   if(armed)move(zero())
-  command=zero();cancelGesture();aim([0,0]);pose([0,0])
+  command=zero();wake();cancelGesture();aim([0,0]);pose([0,0])
   stickMode=i
   controller.lock() // held inputs act in the new mode only after a release
-  feedbackFor(modes[i][0]+' mode')
 }
 // Keyboard twins of the pad buttons that run a skill.
 const skillKeys={KeyT:0,KeyG:1,KeyX:3,KeyY:4,KeyN:5,KeyU:10,KeyO:11}
 function pressSkill(button,moving){
-  if(!demo&&!armed)feedbackFor('Arm drive first')
-  else if(moving||command.some(Boolean))feedbackFor('Stop walking first')
-  else runSkill(padSkills[button])
+  if((demo||armed)&&!moving&&!command.some(Boolean))runSkill(padSkills[button])
 }
 const mapped=[0,1,2,3,4,5,8,9,10,11,12,13,14,15]
-// Start: tap for policy, hold for home pose. Select: hold for motors.
-const holdMs={9:1500,8:2000},holds={}
+// Start: tap for policy, hold for home pose. Select: hold 2 s and release for motors,
+// or keep holding to 5 s for power off.
+const holdMs={9:1500,8:5000},motorsMs=2000,holds={}
 function pollHolds(down,blocked){
   for(const i of [9,8]){
     if(blocked){delete holds[i];continue}
     if(!down.has(i)){
       if(i===9&&Number.isFinite(holds[i]))runPower('policy')
+      if(i===8&&Number.isFinite(holds[i])&&now()-holds[i]>=motorsMs)runPower('motors')
       delete holds[i];continue
     }
     holds[i]??=now()
     const left=holdMs[i]-(now()-holds[i])
-    if(left<=0){holds[i]=Infinity;runPower(i===9?'home':'motors')}
-    else if(Number.isFinite(left)&&left<holdMs[i]-300)
-      feedbackFor((i===9?'Hold for home pose':'Hold for motors '+(motorsOn()?'off':'on'))+' · '+Math.ceil(left/1000))
+    if(left<=0){holds[i]=Infinity;runPower(i===9?'home':'off')}
   }
 }
 let previousButtons=new Set()
@@ -195,7 +192,7 @@ function pollButtons(){
 }
 function stop(reason,explicit=false){
   if(explicit)controller.lock()
-  cancelGesture()
+  cancelGesture();wake()
   if(explicit||auto)clearAuto()
   if(explicit&&demo&&['kick_left','kick_right','ground_pick','roulade'].includes(state.policy))window.practice.action('stop')
   if(explicit)stopped=true
@@ -250,11 +247,10 @@ function receive(s,msg){
   s.pending.delete(id)
   const name=request.method
   if(error||result?.accepted===false){
-    const what={'robot.move':'Drive','robot.head':'Head','robot.pose':'Body','robot.do':'Action','robot.enable':'Policy','robot.init':'Motors','robot.rest':'Motors off','robot.autonomous':'Explore','robot.laserTrack':'Laser track','robot.soccer':'Football','tof.stream':'Depth sensor','robot.volume':'Volume','robot.setVolume':'Volume'}[name]||(name.startsWith('map.')?'Map':'Request')
+    const what={'robot.move':'Drive','robot.head':'Head','robot.pose':'Body','robot.do':'Action','robot.enable':'Policy','robot.init':'Motors','robot.rest':'Motors off','robot.shutdown':'Power off','robot.autonomous':'Explore','robot.laserTrack':'Laser track','robot.soccer':'Football','tof.stream':'Depth sensor','robot.volume':'Volume','robot.setVolume':'Volume'}[name]||(name.startsWith('map.')?'Map':'Request')
     const why=what+' refused · '+(error?.message||result?.reason||'No reason given')
-    if(Object.values(routes).includes(name)){auto='';feedbackFor(why)}
-    else if(name.startsWith('map.')){window.floorOverlay.clear();show('mapStatus',why)}
-    else if(name==='tof.stream')feedbackFor(why)
+    if(Object.values(routes).includes(name)){auto='';show('note',why)}
+    else if(name.startsWith('map.'))window.floorOverlay.clear()
     else if(name==='robot.move'||name==='robot.head'||name==='robot.pose')stop(why)
     else show('note',why)
     return
@@ -264,12 +260,11 @@ function receive(s,msg){
     installSkills(list)
   }
   if(name==='map.grid')drawMap(result)
-  if(name==='map.status'&&result.unavailable&&mapping)show('mapStatus','Mapping is off · Press Explore')
-  if(name==='robot.do'){feedbackFor('Action started');rpc('robot.policies')}
+  if(name==='robot.do')rpc('robot.policies')
   if(name==='robot.policies')seated=result.sitting??null
   if(name==='robot.model')model=result
   if(name==='robot.health'){health=result;lastHealth=now()}
-  if(name==='tof.stream'&&result.unavailable)feedbackFor(result.unavailable)
+  if(name==='tof.stream'&&result.unavailable)show('note',result.unavailable)
   if(name==='media.video')rotate(result)
   if(name==='robot.volume'||name==='robot.setVolume'){
     showVolume(result.volume)
@@ -347,7 +342,7 @@ const keyNames={'':'—',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRigh
   CapsLock:'Caps',ContextMenu:'Menu'}
 const keyName=c=>keyNames[c]||c.replace(/^(Key|Digit)/,'').replace(/^Numpad/,'Num ')
 const remap=(()=>{
-  const codes=['KeyW','KeyS','KeyA','KeyD','KeyI','KeyK','KeyJ','KeyL','KeyT','KeyG','KeyF','KeyX','KeyY','KeyN','Digit1','Digit2','KeyU','KeyO','KeyP','KeyH','KeyM','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
+  const codes=['KeyW','KeyS','KeyA','KeyD','KeyI','KeyK','KeyJ','KeyL','KeyT','KeyG','KeyF','KeyX','KeyY','KeyN','Digit1','Digit2','KeyU','KeyO','KeyP','KeyH','KeyM','KeyZ','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']
   const names=['A','B','X','Y','L1','R1','L2','R2','Select / L5','Start / R5','LJoy click','RJoy click','D-pad ↑','D-pad ↓','D-pad ←','D-pad →']
   // For each action: its key, button or stick. '' and -1 mean unbound.
   let keys={},pad,sticks
@@ -573,7 +568,7 @@ addEventListener('keydown',e=>{
   e.preventDefault() // a mapped key must not also click the focused button
   if(e.repeat)return
   if(code==='KeyF')return flashlight()
-  const power={KeyP:'policy',KeyM:'motors',KeyH:'home'}[code]
+  const power={KeyP:'policy',KeyM:'motors',KeyH:'home',KeyZ:'off'}[code]
   if(power)return runPower(power,true)
   if(code in skillKeys)return pressSkill(skillKeys[code])
   // Arrow keys are the D-pad (Steam's browser layout sends it that way too).
@@ -642,7 +637,7 @@ function tick(){
   if(armed){
     const {drive,head,body}=input(p)
     pose(body)
-    aim(gestureAim({drive,head}))
+    aim(gestureAim({drive,head,body}))
     const v=drive.map((n,i)=>n*Number($('speed').value)*(i===2?1.5:.3))
     if(v.some(Boolean)||command.some(Boolean))move(v)
   }
@@ -657,7 +652,7 @@ function tick(){
     if(active&&auto&&drive.some(Boolean))clearAuto()
     command=active&&state.policy==='walk'?(auto?autonomousInput():drive):zero()
     pose(active&&!auto&&state.policy==='walk'?body:[0,0])
-    aim(active?gestureAim({drive,head}):[0,0])
+    aim(active?gestureAim({drive,head,body}):[0,0])
     simulate()
   }
   render()
