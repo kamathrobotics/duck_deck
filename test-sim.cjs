@@ -64,6 +64,18 @@ const path=require('node:path')
     assert.equal(await following(),'false')
     await p.click('#follow')
     assert.equal(await following(),'true')
+    // A sideways drag holds, then glides back to the duck.
+    await p.mouse.move(640,450);await p.mouse.down({button:'right'});await p.mouse.move(840,450,{steps:5});await p.mouse.up({button:'right'})
+    await p.waitForTimeout(500)
+    assert.ok(await p.evaluate(()=>window.viewDrift())>.1,'3D view did not stay panned')
+    await p.waitForFunction(()=>window.viewDrift()<.05,null,{timeout:20000})
+    // With Follow off the view stays. Follow on brings it back.
+    await p.click('#follow')
+    await p.mouse.move(640,450);await p.mouse.down({button:'right'});await p.mouse.move(840,450,{steps:5});await p.mouse.up({button:'right'})
+    await p.waitForTimeout(3000)
+    assert.ok(await p.evaluate(()=>window.viewDrift())>.1,'3D view glided back with Follow off')
+    await p.click('#follow')
+    await p.waitForFunction(()=>window.viewDrift()<.05,null,{timeout:20000})
     // Top view can be turned by hand. Follow stays on.
     await p.click('#top')
     assert.equal(await p.getAttribute('#top','aria-label'),'3D view')

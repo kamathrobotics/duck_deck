@@ -332,11 +332,11 @@ const offset=new V(),behind=new V()
 function behindDuck(yaw){
   return behind.set(-Math.cos(yaw)*Math.cos(pitch),-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch))
 }
-// Follow keeps the angle you choose and turns with the duck. It never changes the zoom.
-// Switching it on swings the view behind the duck.
+// Follow keeps the angle you choose and turns with the duck. It never changes the zoom. Drag the view
+// away and it glides back 1.5 s after you let go. Switching it on swings the view behind the duck.
 function follow(on){
   following=on
-  orbit.zoomToCursor=orbit.enablePan=!on
+  orbit.zoomToCursor=!on
   restUntil=0
   el('follow').setAttribute('aria-pressed',String(on))
   if(on){filtered=bearing=heading;tracking=false;homing=true}
@@ -360,10 +360,13 @@ function syncPosition(x,y){
 }
 function chase(){
   if(!base.visible||homePending)return
-  offset.copy(base.position).sub(orbit.target)
-  offset.x*=.06;offset.y*=.06;offset.z*=.015
-  orbit.target.add(offset)
-  eye.position.add(offset)
+  // With Follow off the view stays where you put it. With Follow on it waits for the rest time, then returns.
+  if(following&&performance.now()>=restUntil){
+    offset.copy(base.position).sub(orbit.target)
+    offset.x*=.06;offset.y*=.06;offset.z*=.015
+    orbit.target.add(offset)
+    eye.position.add(offset)
+  }
   if(!following)return
   filtered=wrap(filtered+wrap(heading-filtered)*(turning ? .5 : .04))
   const error=wrap(filtered-bearing),before=bearing
@@ -383,6 +386,11 @@ function chase(){
   eye.lookAt(orbit.target)
 }
 el('follow').onclick=()=>follow(!following)
+// Pan along the floor, so the slow height easing above never has a drag to undo.
+orbit.screenSpacePanning=false
+orbit.addEventListener('start',()=>{restUntil=Infinity})
+orbit.addEventListener('end',()=>{restUntil=performance.now()+1500})
+window.viewDrift=()=>Math.hypot(orbit.target.x-base.position.x,orbit.target.y-base.position.y)
 // Top view, as in kiwi_web: a flat map that you can turn, pan and zoom. With Follow on, the duck's
 // front starts up, and 1.5 s after you let go the view glides back, keeping your angle and zoom.
 const topEye=new T.OrthographicCamera(-1,1,1,-1,.1,20)
