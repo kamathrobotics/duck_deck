@@ -205,11 +205,16 @@ function resetActions(){
 }
 // The button records in the simulator. A robot records by itself (see README);
 // there is no request to start or stop it, so live mode only shows its grid.
-let mapping=false
+let mapping=false,shownBefore=null,mapOpened=false
 function setMapping(on){
+  // Mapping shows both maps. Afterwards the two boxes go back to how they were.
+  const boxes=[$('floorView'),$('solidView')]
+  if(on&&!mapping){shownBefore=boxes.map(b=>b.checked);for(const b of boxes)b.checked=true}
+  else if(!on&&mapping)boxes.forEach((b,i)=>b.checked=shownBefore[i])
+  // The map card opens itself the first time, and then stays as you leave it.
+  if(on&&!mapOpened){mapOpened=true;$('mapCard').open=true}
   mapping=on;mapTime=0
   window.practice.record(on)
-  window.floorOverlay.clear()
   $('mapToggle').setAttribute('aria-pressed',String(on))
   if(on&&!demo)rpc('map.status')
 }
@@ -291,7 +296,9 @@ function updateActions(){
     mapTime=now()+(demo?200:1500)
     if(demo){
       if(simReady)drawMap(window.practice.mapGrid())
-    }else if(session?.ready&&![...session.pending.values()].some(p=>p.method==='map.grid'))rpc('map.grid',{res_m:.05})
+    }else if(session?.ready&&![...session.pending.values()].some(p=>p.method==='map.grid')){
+      rpc('map.status');rpc('map.grid',{res_m:.05})
+    }
   }
 }
 function drawMap(grid){

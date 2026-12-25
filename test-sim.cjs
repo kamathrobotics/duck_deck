@@ -48,6 +48,9 @@ const path=require('node:path')
     await p.evaluate(()=>mockPad.axes=[-.8,-1,0,0])
     await p.waitForFunction(()=>command[0]>.2&&command[2]>.5&&command[1]===0&&gaze.every(v=>v===0))
     await p.evaluate(()=>mockPad.axes=[0,0,0,0])
+    // The View and Map cards start minimized. Open View for its boxes.
+    assert.deepEqual(await p.evaluate(()=>['viewCard','mapCard'].map(id=>document.getElementById(id).open)),[false,false])
+    await p.click('#viewCard summary',{position:{x:30,y:8}})
     const following=()=>p.getAttribute('#follow','aria-pressed')
     // Follow starts on. Zoom and drag keep it on; only the button changes it.
     assert.equal(await following(),'true')
@@ -63,18 +66,41 @@ const path=require('node:path')
     assert.equal(await following(),'true')
     // Top view can be turned by hand. Follow stays on.
     await p.click('#top')
-    assert.equal(await p.textContent('#top'),'3D view')
+    assert.equal(await p.getAttribute('#top','aria-label'),'3D view')
     await p.mouse.move(640,450);await p.mouse.down();await p.mouse.move(730,480);await p.mouse.up()
     assert.equal(await following(),'true')
     await p.waitForTimeout(2000)
     await p.screenshot({path:'top.png'})
     await p.click('#top')
-    assert.equal(await p.textContent('#top'),'Top view')
+    assert.equal(await p.getAttribute('#top','aria-label'),'Top view')
+    // The View icons stay and work when the card is minimized.
+    await p.click('#viewCard summary',{position:{x:30,y:8}})
+    assert.equal(await p.isVisible('#follow'),true)
+    await p.click('#follow')
+    assert.equal(await following(),'false')
+    await p.click('#follow')
+    await p.click('#viewCard summary',{position:{x:30,y:8}})
     // Look at: a tap on the right of the camera turns the head right, and it stays there.
     // An emote moves the head and ends by itself.
     await p.click('[data-emote=curious]')
     await p.waitForFunction(()=>gesture==='curious'&&gaze.some(v=>Math.abs(v)>.1))
     await p.waitForFunction(()=>!gesture&&gaze.every(v=>v===0),null,{timeout:30000})
+    // A picture and a video download from the camera card. Minimizing it saves the recording.
+    const taken=async act=>(await Promise.all([p.waitForEvent('download'),act()]))[0]
+    assert.match((await taken(()=>p.click('#snap'))).suggestedFilename(),/photo.*\.png$/)
+    await p.click('#record')
+    await p.waitForFunction(()=>document.querySelector('#recTime').textContent==='00:01')
+    assert.equal(await p.isVisible('#pip .badge'),true)
+    // The icons stay on a minimized card. It keeps recording, and takes pictures.
+    await p.click('#pip summary',{position:{x:30,y:8}})
+    assert.equal(await p.isVisible('#arena'),false)
+    assert.equal(await p.getAttribute('#record','aria-pressed'),'true')
+    await p.waitForFunction(()=>document.querySelector('#recTime').textContent==='00:02')
+    const video=await taken(()=>p.click('#record'))
+    assert.match(video.suggestedFilename(),/video.*\.(mp4|webm)$/)
+    assert(require('fs').statSync(await video.path()).size>1000,'Empty video')
+    assert.match((await taken(()=>p.click('#snap'))).suggestedFilename(),/photo.*\.png$/)
+    await p.click('#pip summary',{position:{x:30,y:8}})
     // The camera card minimizes, and Look at opens it again.
     await p.click('#pip summary')
     assert.equal(await p.isVisible('#arena'),false)
@@ -126,9 +152,113 @@ const path=require('node:path')
     assert.equal(await p.locator('[data-mode=scan]').count(),0)
     assert(await p.evaluate(()=>practice.mapGrid().cells.split('').every(c=>c==='?')),'Mapped before Mapping was on')
     assert(await p.evaluate(()=>!window.scanOverlay))
+    // The map icons show on the minimized card, greyed out with no map. A click does nothing.
+    for(const id of ['#savePly','#savePng']){
+      assert.equal(await p.isVisible(id),true)
+      assert.equal(await p.isEnabled(id),false)
+      await p.click(id,{force:true})
+    }
+    assert.equal(await p.evaluate(()=>document.getElementById('mapCard').open),false)
     await p.click('#mapToggle')
     await p.waitForTimeout(500)
     assert(await p.evaluate(()=>['#','.','?'].every(cell=>practice.mapGrid().cells.includes(cell))))
+    // The 3D map has coloured blocks, and a fall adds nothing and removes nothing.
+    await p.waitForFunction(()=>voxels.count>20,null,{timeout:15000})
+    const blocks=await p.evaluate(()=>{window.simTap(null);return voxels.count})
+    await p.waitForFunction(()=>state.safety.fallen,null,{timeout:15000})
+    const fallen=await p.evaluate(()=>voxels.count)
+    await p.waitForTimeout(500)
+    assert.equal(await p.evaluate(()=>voxels.count),fallen,'Mapped while fallen')
+    assert(fallen>=blocks*.7,'A fall erased blocks')
+    await p.waitForFunction(()=>state.policy==='walk'&&!state.safety.fallen,null,{timeout:40000})
+    assert(await p.evaluate(n=>voxels.count>=n*.7,fallen),'Recovery erased blocks')
+    // Mapping switches both map boxes on. Off again puts them back, so a box set before stays.
+    const boxes=()=>p.evaluate(()=>['floorView','solidView'].map(id=>document.getElementById(id).checked))
+    assert.deepEqual(await boxes(),[true,true])
+    await p.uncheck('#solidView')
+    assert.deepEqual(await boxes(),[true,false])
+    await p.click('#mapToggle')
+    assert.deepEqual(await boxes(),[false,false])
+    await p.check('#floorView')
+    await p.click('#mapToggle');await p.click('#mapToggle')
+    assert.deepEqual(await boxes(),[true,false])
+    await p.uncheck('#floorView')
+    await p.click('#mapToggle')
+    // Camera and Frustum start off. Each dependent box is greyed out without its parent.
+    for(const id of ['#camView','#frustum'])assert.equal(await p.isChecked(id),false)
+    assert.equal(await p.isDisabled('#frustum'),true)
+    await p.check('#camView')
+    await p.check('#frustum')
+    await p.uncheck('#camView')
+    await p.waitForFunction(()=>document.querySelector('#frustum').disabled&&document.querySelector('#frustum').checked)
+    await p.uncheck('#cloud')
+    await p.waitForFunction(()=>document.querySelector('#rays').disabled)
+    await p.check('#cloud')
+    await p.check('#camView')
+    await p.waitForTimeout(500)
+    // Recording with the camera in the 3D view, for the screenshot.
+    await p.click('#record')
+    await p.waitForTimeout(700)
+    await p.screenshot({path:'camera3d.png'})
+    await Promise.all([p.waitForEvent('download'),p.click('#record')])
+    await p.uncheck('#camView')
+    // Mapping opened the Map card, and it stays open. The floor is in the 3D map.
+    assert.equal(await p.evaluate(()=>document.getElementById('mapCard').open),true)
+    assert(await p.evaluate(()=>voxels.ply().split('\n').some(row=>row.split(' ')[2]==='0.000')),'No floor blocks')
+    // Both maps download.
+    assert.equal(await p.textContent('#mapBadge'),'Mapping')
+    assert.equal(await p.isVisible('#mapBadge'),true)
+    assert.equal(await p.isEnabled('#savePng'),true)
+    for(const [button,type] of [['#savePly',/\.ply$/],['#savePng',/\.zip$/]]){
+      const [file]=await Promise.all([p.waitForEvent('download'),p.click(button)])
+      assert.match(file.suggestedFilename(),type)
+      if(button!=='#savePng')continue
+      // The floor map zip holds a ROS 2 map and a picture.
+      const unzip=(...a)=>require('child_process').execFileSync('unzip',[...a],{encoding:'latin1'})
+      const zip=await file.path(),names=unzip('-Z1',zip).trim().split('\n')
+      assert.deepEqual(names.map(n=>n.split('.').pop()).sort(),['pgm','png','yaml'])
+      const yaml=unzip('-p',zip,'*.yaml'),pgm=unzip('-p',zip,'*.pgm')
+      assert(yaml.includes('image: '+names.find(n=>n.endsWith('.pgm')))&&/origin: \[-?[\d.e-]+, -?[\d.e-]+, 0\]/.test(yaml),yaml)
+      const [head,w,h]=/^P5\n(\d+) (\d+)\n255\n/.exec(pgm)
+      assert.equal(pgm.length-head.length,w*h)
+      assert([0,254,205].every(v=>pgm.slice(head.length).includes(String.fromCharCode(v))),'Missing a cell type')
+    }
+    assert(await p.evaluate(()=>voxels.ply().split('\n').length>voxels.count+10))
+    // A failed recovery resets the simulator: the app only sees the reset count go up.
+    await p.evaluate(()=>{
+      const real=practice.step
+      window.beforeReset=voxels.count
+      practice.step=(...args)=>{const s=real(...args);return s&&{...s,resets:s.resets+1}}
+    })
+    await p.waitForTimeout(600)
+    assert(await p.evaluate(()=>voxels.count>=beforeReset*.7),'A failed recovery erased blocks')
+    // A robot: wait for its mapper, and stay paused after a fall until it knows its place.
+    assert.deepEqual(await p.evaluate(()=>{
+      const odom={position:[0,0,0],yaw:0},seen=[]
+      const real=window.voxels;real.use('robot')
+      seen.push(real.ready({}))
+      real.anchor({x:1,y:0,yaw:0},odom);seen.push(real.ready({}))
+      seen.push(real.ready({fallen:true}),real.ready({}))
+      real.status(true);seen.push(real.ready({}))
+      real.status(false);seen.push(real.ready({}))
+      real.use('sim')
+      return seen
+    }),[false,true,false,false,false,true])
+    // A block that the sensor sees through goes away.
+    assert.deepEqual(await p.evaluate(()=>{
+      const odom={position:[0,0,0],yaw:0},seen=[]
+      const point=x=>({x,y:0,z:.2,distanceTo(v){return Math.hypot(v.x-x,v.y,v.z-.2)}})
+      const origin=point(0)
+      voxels.use('carve')
+      voxels.add(origin,[point(1)],[null],odom);seen.push(voxels.count)
+      for(let i=0;i<3;i++)voxels.add(origin,[point(2)],[null],odom)
+      seen.push(voxels.count)
+      // A mapper that appears later takes the blocks into its frame.
+      voxels.anchor({x:5,y:0,yaw:0},odom)
+      seen.push(voxels.count,voxels.where(odom).x)
+      voxels.use('sim')
+      return seen
+    }),[1,1,1,5])
     await p.click('#mapToggle')
     // Idle life starts by itself, leaves the legs alone, and any action or teleop ends it.
     await p.waitForFunction(()=>gaze.some(v=>Math.abs(v)>.02)&&!command.some(Boolean),null,{timeout:8000})

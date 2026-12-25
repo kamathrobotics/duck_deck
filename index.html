@@ -5,16 +5,24 @@
 <link rel="icon" type="image/svg+xml" href="assets/kamath_robotics_favicon.svg">
 <link rel="stylesheet" href="style.css">
 <!-- Camera card: the simulator draws into #arena, a real robot plays in #video. Tap the title to minimize it. -->
-<details open id="pip"><summary>Camera</summary>
+<div id="cards">
+<details open id="pip"><summary>Camera<span class="tools"><button id="snap" title="Take a picture" aria-label="Take a picture"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button id="record" title="Record video" aria-label="Record video" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle class="ring" cx="12" cy="12" r="9"/><circle class="dot" cx="12" cy="12" r="4.5"/><rect class="square" x="8" y="8" width="8" height="8" rx="1"/></svg></button></span></summary>
+<div class="shot">
 <canvas hidden id="arena" width="640" height="420"></canvas>
 <video hidden id="video" autoplay muted playsinline></video>
+<b class="badge">REC <span id="recTime">00:00</span></b><i id="flash"></i>
+</div>
 </details>
+<details id="mapCard"><summary>Map<span class="tools"><button id="savePly" title="Download the 3D map" aria-label="Download the 3D map" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></button><button id="savePng" title="Download the floor map (zip)" aria-label="Download the floor map (zip)" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button></span></summary>
+<div class="shot"><canvas id="map3d"></canvas><b class="badge" id="mapBadge">Mapping</b></div>
+</details>
+</div>
 <canvas id="world"></canvas>
 <header><strong>DUCK <i>DECK</i></strong>
 <div id="link"><input id="host" aria-label="Robot IP" placeholder="Robot IP"><button id="connect">Connect</button><b id="status"></b><span id="batt" title="Robot battery" hidden><i><u></u></i><span id="power"></span></span></div><button id="vol" popovertarget="volbox" aria-label="Volume" title="Volume"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w1" d="M16 9.5a3.5 3.5 0 0 1 0 5"/><path class="w2" d="M18.5 7a7 7 0 0 1 0 10"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><div id="volbox" popover><input id="volume" type="range" min="0" max="100" step="5" aria-label="Volume level"><b id="volText"></b></div><button id="pad" aria-haspopup="dialog" aria-label="Controls" title="Controls"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M15 4v4M4 12h3M11 12h9M9 10v4M4 18h11M19 18h1M17 16v4"/></svg></button><button id="full" aria-label="Fullscreen" title="Fullscreen"><svg class="icon enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="icon leave" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></header>
 <aside>
-<details open><summary>View</summary><div class="views"><button id="follow" aria-pressed="false">Follow</button><button id="top">Top view</button></div>
-<div class="opts"><label><input id="cloud" type="checkbox" checked>ToF points</label><label><input id="rays" type="checkbox">Rays</label></div>
+<details id="viewCard"><summary>View<span class="tools"><button id="follow" title="Follow the duck" aria-label="Follow the duck" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><button id="top" title="Top view" aria-label="Top view"><svg class="icon flat" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17" text-anchor="middle">2D</text></svg><svg class="icon deep" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17" text-anchor="middle">3D</text></svg></button></span></summary>
+<div class="opts"><label><input id="cloud" type="checkbox" checked>ToF points</label><label><input id="rays" type="checkbox">ToF rays</label><label><input id="camView" type="checkbox">Camera</label><label><input id="frustum" type="checkbox" disabled>Frustum</label><label><input id="floorView" type="checkbox">Floor map</label><label><input id="solidView" type="checkbox">3D map</label></div>
 </details>
 <details open id="actions"><summary>Actions</summary>
 <div class="grid"><div id="skills"></div>

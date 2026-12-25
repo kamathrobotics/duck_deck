@@ -215,6 +215,7 @@ function reset(reason,preview=false){
   demo=preview
   showVolume(savedVolume())
   resetActions()
+  window.stopRecording?.()
   window.practice.restart()
   window.resetChase()
   simReady=false
@@ -250,7 +251,7 @@ function receive(s,msg){
     const what={'robot.move':'Drive','robot.head':'Head','robot.pose':'Body','robot.do':'Action','robot.enable':'Policy','robot.init':'Motors','robot.rest':'Motors off','robot.shutdown':'Power off','robot.autonomous':'Explore','robot.laserTrack':'Laser track','robot.soccer':'Football','tof.stream':'Depth sensor','robot.volume':'Volume','robot.setVolume':'Volume'}[name]||(name.startsWith('map.')?'Map':'Request')
     const why=what+' refused · '+(error?.message||result?.reason||'No reason given')
     if(Object.values(routes).includes(name)){auto='';show('note',why)}
-    else if(name.startsWith('map.'))window.floorOverlay.clear()
+    else if(name.startsWith('map.')){window.floorOverlay.clear();window.voxels.noMapService()}
     else if(name==='robot.move'||name==='robot.head'||name==='robot.pose')stop(why)
     else show('note',why)
     return
@@ -259,7 +260,11 @@ function receive(s,msg){
     const list=[...new Set([...(result.built_in||[]),...(result.skills||[]).map(skill=>skill.name)])]
     installSkills(list)
   }
-  if(name==='map.grid')drawMap(result)
+  if(name==='map.grid'){drawMap(result);window.voxels.anchor(result.pose,state.odom)}
+  if(name==='map.status'){
+    if(result.unavailable)window.voxels.noMapService()
+    else window.voxels.status(!!result.state?.lost)
+  }
   if(name==='robot.do')rpc('robot.policies')
   if(name==='robot.policies')seated=result.sitting??null
   if(name==='robot.model')model=result

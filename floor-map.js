@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {strToU8,zipSync} from 'three/addons/libs/fflate.module.js'
 
 // Grid row zero is the lowest map Y. DataTexture starts at the lower left.
 export function floorMap(scene){
@@ -7,14 +9,14 @@ export function floorMap(scene){
   plane.visible=false
   plane.renderOrder=-4
   scene.add(plane)
-  let center=null
+  let center=null,last=null,shown=false
   function clear(){
     center=null
     plane.visible=false
   }
   function position(odom){
-    plane.visible=!!(center&&odom?.position)
-    if(plane.visible)plane.position.set(center.x-odom.position[0],center.y-odom.position[1],.0005)
+    plane.visible=!!(shown&&center&&odom?.position)
+    if(plane.visible)plane.position.set(center.x-odom.position[0],center.y-odom.position[1],.006)
   }
   function set(grid,odom){
     const {width:w,height:h,cells,res_m,origin,pose}=grid
@@ -26,6 +28,7 @@ export function floorMap(scene){
     const angle=odom.yaw-pose.yaw
     const dx=origin[0]+w*res_m/2-pose.x,dy=origin[1]+h*res_m/2-pose.y
     const c=Math.cos(angle),s=Math.sin(angle)
+    last=grid
     center={x:odom.position[0]+c*dx-s*dy,y:odom.position[1]+s*dx+c*dy}
     plane.rotation.z=angle
     plane.scale.set(w*res_m,h*res_m,1)
@@ -42,5 +45,214 @@ export function floorMap(scene){
     position(odom)
     return 'Floor map · Teal clear · Orange occupied'
   }
-  return {clear,position,set}
+  // The last floor map as a picture, one pixel per cell, +y up.
+  function picture(){
+    if(!last)return null
+    const {width:w,height:h,cells}=last,canvas=document.createElement('canvas')
+    canvas.width=w;canvas.height=h
+    const pen=canvas.getContext('2d'),image=pen.createImageData(w,h)
+    for(let i=0;i<cells.length;i++){
+      const at=4*((h-1-Math.floor(i/w))*w+i%w)
+      image.data.set(cells[i]==='#'?[255,132,52,255]:cells[i]==='.'?[43,185,186,255]:[11,14,19,255],at)
+    }
+    pen.putImageData(image,0,0)
+    return canvas.toDataURL('image/png')
+  }
+  // The map as ROS 2 map_server files (PGM and YAML), with the picture, in one zip.
+  // free_thresh is below the 0.196 darkness of the unknown gray, so unknown stays unknown.
+  function zip(name){
+    if(!last)return null
+    const {width:w,height:h,cells,res_m,origin}=last
+    const head=strToU8('P5\n'+w+' '+h+'\n255\n'),pgm=new Uint8Array(head.length+w*h)
+    pgm.set(head)
+    for(let i=0;i<cells.length;i++)pgm[head.length+(h-1-Math.floor(i/w))*w+i%w]=cells[i]==='#'?0:cells[i]==='.'?254:205
+    const yaml=['image: '+name+'.pgm','mode: trinary','resolution: '+res_m,'origin: ['+origin[0]+', '+origin[1]+', 0]',
+      'negate: 0','occupied_thresh: 0.65','free_thresh: 0.196',''].join('\n')
+    const png=Uint8Array.from(atob(picture().split(',')[1]),c=>c.charCodeAt(0))
+    return zipSync({[name+'.pgm']:pgm,[name+'.yaml']:strToU8(yaml),[name+'.png']:png})
+  }
+  return {clear,position,set,zip,get has(){return !!last},forget(){last=null;clear()},
+    show(on,odom){shown=on;position(odom)},
+    plane,get center(){return center}}
+}
+
+// 3D map: 3 cm blocks from the depth sensor, coloured from the camera. Blocks are kept in the
+// map's own frame, so they stay through falls, resets and the robot finding itself again.
+// A block that the sensor sees through is removed, so a thing that moved away does not stay.
+// ponytail: one ray per beam, and only beams that hit something clear space; 60000 blocks max.
+// Heights are relative to the robot's own ground: a real robot does not measure how far it climbs.
+export function voxelMap(scene){
+  const size=.03,max=60000,cells=new Map(),gray=new T.Color(0x8a96a8),matrix=new T.Matrix4()
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(size*.85,size*.85,size*.85),new T.MeshBasicMaterial({fog:false}),max)
+  mesh.count=0;mesh.frustumCulled=false;mesh.setColorAt(0,gray)
+  const group=new T.Group();group.add(mesh);group.visible=false;scene.add(group)
+  const keys=[],seen=[],color=new T.Color() // per block: its cell, and how sure we are of it
+  function remove(n){
+    const last=--mesh.count
+    cells.delete(keys[n])
+    if(n!==last){
+      mesh.getMatrixAt(last,matrix);mesh.setMatrixAt(n,matrix)
+      mesh.getColorAt(last,color);mesh.setColorAt(n,color)
+      keys[n]=keys[last];seen[n]=seen[last];cells.set(keys[n],n)
+    }
+    keys.length=seen.length=last
+  }
+  // fix: how odometry relates to the map. 'wait' until a robot says, 'odom' without a map service.
+  let owner=null,fix='wait',angle=0,cx=0,cy=0,lost=false,down=false,service=true
+  // The layer at ground height is drawn as thin tiles, so the floor does not look like a slab.
+  function place(n,[i,j,k]){
+    matrix.makeScale(1,1,k?1:.2).setPosition((i+.5)*size,(j+.5)*size,k*size)
+    mesh.setMatrixAt(n,matrix)
+  }
+  // Height layers are centred on 0, so noise does not split a flat floor into two.
+  const cellAt=(x,y,z)=>[Math.floor(x/size),Math.floor(y/size),Math.round(z/size)]
+  // Blocks made from odometry alone move into the map's frame when a mapper appears.
+  function rebase(){
+    const old=keys.map((key,n)=>{
+      const at=new T.Vector3()
+      mesh.getMatrixAt(n,matrix);at.setFromMatrixPosition(matrix)
+      mesh.getColorAt(n,color)
+      return {at,colour:color.clone(),sure:seen[n]}
+    })
+    cells.clear();keys.length=seen.length=mesh.count=0
+    const c=Math.cos(angle),s=Math.sin(angle)
+    for(const {at,colour,sure} of old){
+      const dx=at.x-cx,dy=at.y-cy
+      const cell=cellAt(c*dx+s*dy,c*dy-s*dx,at.z),key=cell.join()
+      if(cells.has(key))continue
+      const n=mesh.count++
+      cells.set(key,n);keys[n]=key;seen[n]=sure;place(n,cell);mesh.setColorAt(n,colour)
+    }
+    mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
+  }
+  function clear(){cells.clear();mesh.count=0;keys.length=seen.length=0;angle=cx=cy=0;lost=down=false}
+  return {
+    clear,
+    get count(){return mesh.count},
+    // 'sim' or a robot's address. Another source has another map.
+    use(key){if(key===owner)return false;owner=key;fix=key==='sim'?'odom':'wait';service=true;clear();return true},
+    // The robot's mapper says where it is: pose in the map, odom at the same moment.
+    anchor(pose,odom){
+      if(lost||!pose||!odom?.position)return
+      angle=odom.yaw-pose.yaw
+      const c=Math.cos(angle),s=Math.sin(angle)
+      cx=odom.position[0]-(c*pose.x-s*pose.y);cy=odom.position[1]-(s*pose.x+c*pose.y)
+      if(fix==='odom'&&mesh.count)rebase()
+      fix='map'
+    },
+    // No mapper, or it is switched off: a mapper that stopped cannot say the robot is lost.
+    noMapService(){service=false;lost=false;if(fix==='wait')fix='odom'},
+    status(isLost){service=true;lost=isLost;if(!isLost)down=false},
+    // Whether new points can be placed. A fall or a lift pauses; a mapped robot must also
+    // report that it knows its place again.
+    ready(safety){
+      if(safety?.fallen||safety?.picked_up){down=true;return false}
+      if(fix==='odom'||!service)down=false
+      return fix!=='wait'&&!lost&&!down
+    },
+    // One depth frame: where the sensor is and where each beam ended, in the view's frame,
+    // which is centred on the duck's odometry position.
+    add(origin,points,colors,odom){
+      const [x,y]=odom.position,c=Math.cos(angle),s=Math.sin(angle)
+      const cellOf=(px,py,pz)=>{
+        const dx=px+x-cx,dy=py+y-cy
+        return cellAt(c*dx+s*dy,c*dy-s*dx,pz)
+      }
+      const hit=new Map(),passed=new Set(),at=new T.Vector3()
+      points.forEach((p,i)=>{
+        const cell=cellOf(p.x,p.y,p.z)
+        hit.set(cell.join(),{cell,colour:colors[i]})
+      })
+      // Stop short of the end, so a ray that grazes a surface does not eat it. A ray that comes
+      // down at a shallow angle stays low for longer, so it stops further back.
+      for(const p of points){
+        const length=origin.distanceTo(p),drop=(origin.z-p.z)/length
+        const short=drop>.02?Math.max(size*1.5,Math.min(size/drop,length/2)):size*1.5
+        for(let d=0;d<length-short;d+=size/2){
+          at.lerpVectors(origin,p,d/length)
+          const key=cellOf(at.x,at.y,at.z).join()
+          if(cells.has(key)&&!hit.has(key))passed.add(key)
+        }
+      }
+      for(const key of passed){
+        const n=cells.get(key)
+        if(--seen[n]<=0)remove(n)
+      }
+      for(const [key,{cell,colour}] of hit){
+        let n=cells.get(key)
+        if(n===undefined){
+          if(mesh.count>=max)continue
+          n=mesh.count++;cells.set(key,n);keys[n]=key;seen[n]=2
+          place(n,cell)
+          mesh.setColorAt(n,colour||gray)
+        }else{
+          seen[n]=Math.min(4,seen[n]+1)
+          if(colour)mesh.setColorAt(n,colour)
+        }
+      }
+      mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
+    },
+    mesh,
+    // The duck in the map's own frame.
+    where(odom){
+      const dx=odom.position[0]-cx,dy=odom.position[1]-cy,c=Math.cos(angle),s=Math.sin(angle)
+      return {x:c*dx+s*dy,y:c*dy-s*dx,yaw:odom.yaw-angle}
+    },
+    // A point cloud of the block centres, which MeshLab, CloudCompare and Blender open.
+    ply(){
+      const at=new T.Vector3(),rows=[]
+      for(let n=0;n<mesh.count;n++){
+        mesh.getMatrixAt(n,matrix);at.setFromMatrixPosition(matrix)
+        mesh.getColorAt(n,color);color.convertLinearToSRGB()
+        rows.push([...at.toArray().map(v=>v.toFixed(3)),...color.toArray().map(v=>Math.round(v*255))].join(' '))
+      }
+      return 'ply\nformat ascii 1.0\ncomment Duck Deck 3D map, metres, z up, 3 cm blocks\nelement vertex '+rows.length+
+        '\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n'+
+        rows.join('\n')+'\n'
+    },
+    show(odom,on){
+      group.visible=!!(on&&odom?.position)
+      if(!group.visible)return
+      group.rotation.z=angle
+      group.position.set(cx-odom.position[0],cy-odom.position[1],0)
+    }
+  }
+}
+
+// The 3D map card: the same blocks in a small view of their own. Drag to turn, scroll to zoom.
+export function mapView(canvas,voxels,floorMap){
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
+  const scene=new T.Scene(),eye=new T.PerspectiveCamera(45,640/420,.05,60)
+  eye.up.set(0,0,1);eye.position.set(-2.2,0,2.4)
+  const orbit=new OrbitControls(eye,canvas)
+  orbit.enablePan=false;orbit.minDistance=.5;orbit.maxDistance=20
+  const source=voxels.mesh
+  const blocks=new T.InstancedMesh(source.geometry,source.material,source.instanceMatrix.count)
+  blocks.instanceMatrix=source.instanceMatrix;blocks.instanceColor=source.instanceColor
+  blocks.frustumCulled=false
+  const duck=new T.Mesh(new T.ConeGeometry(.07,.2,12),new T.MeshBasicMaterial({color:0xff7a30}))
+  const floor=new T.GridHelper(16,32,0x345268,0x192f3e)
+  floor.rotation.x=Math.PI/2
+  const sheet=new T.Mesh(floorMap.plane.geometry,floorMap.plane.material)
+  sheet.renderOrder=1
+  scene.add(floor,blocks,sheet,duck)
+  let drawn=0
+  return odom=>{
+    const w=canvas.clientWidth,h=canvas.clientHeight
+    if(!w||!odom?.position||performance.now()-drawn<100)return // closed, or drawn just now
+    drawn=performance.now()
+    const at=voxels.where(odom),move=new T.Vector3(at.x,at.y,0).sub(orbit.target)
+    orbit.target.add(move);eye.position.add(move)
+    orbit.update()
+    duck.position.set(at.x,at.y,.1);duck.rotation.z=at.yaw-Math.PI/2 // a cone points along +y
+    blocks.count=source.count
+    const center=floorMap.center
+    sheet.visible=!!center
+    if(center){
+      const on=voxels.where({position:[center.x,center.y],yaw:floorMap.plane.rotation.z})
+      sheet.position.set(on.x,on.y,.006);sheet.rotation.z=on.yaw;sheet.scale.copy(floorMap.plane.scale)
+    }
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(w,h,false)
+    renderer.render(scene,eye)
+  }
 }

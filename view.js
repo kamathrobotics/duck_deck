@@ -1,4 +1,4 @@
-import {floorMap} from './floor-map.js'
+import {floorMap,voxelMap,mapView} from './floor-map.js'
 import {action,mapGrid,record,mark,markers,target,surroundings,step,restart,bumped,sense} from './simulation.js'
 window.practice={step,restart,action,bumped,mapGrid,record,mark,get target(){return target}}
 import * as T from 'three'
@@ -32,6 +32,22 @@ surroundings.traverse(o=>{
   o.renderOrder=-2
 })
 window.floorOverlay=floorMap(scene)
+window.voxels=voxelMap(scene)
+const drawMapCard=mapView(document.getElementById('map3d'),window.voxels,window.floorOverlay)
+function save(name,url){Object.assign(document.createElement('a'),{href:url,download:name}).click()}
+const stamp=()=>new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')
+document.getElementById('savePly').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([window.voxels.ply()]))
+  save('duck-map-'+stamp()+'.ply',url)
+  setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+document.getElementById('savePng').onclick=()=>{
+  const name='duck-floor-'+stamp(),data=window.floorOverlay.zip(name)
+  if(!data)return
+  const url=URL.createObjectURL(new Blob([data],{type:'application/zip'}))
+  save(name+'.zip',url)
+  setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
 const grid=new T.GridHelper(16,320,0x345268,0x192f3e)
 grid.rotation.x=Math.PI/2
 grid.material.depthWrite=false
@@ -110,15 +126,150 @@ function fromSite(target,site){
   base.worldToLocal(target.position)
   target.quaternion.copy(base.quaternion).invert().multiply(site.getWorldQuaternion(new T.Quaternion()))
 }
+// The camera picture, turned upright, drawn into a canvas of ours.
+function upright(canvas,pen,demo,size){
+  const source=el(demo?'arena':'video')
+  const sw=demo?source.width:source.videoWidth,sh=demo?source.height:source.videoHeight
+  if(!sw||!sh)return false
+  const turn=demo?0:Number(source.dataset.rotation||0),k=size?size/Math.max(sw,sh):1
+  const w=Math.round((turn%180?sh:sw)*k),h=Math.round((turn%180?sw:sh)*k)
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  pen.save()
+  pen.translate(w/2,h/2);pen.rotate(turn*Math.PI/180)
+  pen.drawImage(source,-sw*k/2,-sh*k/2,sw*k,sh*k)
+  pen.restore()
+  return true
+}
+// Small, to colour the 3D map.
+const snap=document.createElement('canvas'),pen=snap.getContext('2d',{willReadFrequently:true})
+function photo(demo){
+  return upright(snap,pen,demo,160)?pen.getImageData(0,0,snap.width,snap.height):null
+}
+// Pictures and video of the camera, made and saved in the browser.
+const film=document.createElement('canvas'),brush=film.getContext('2d')
+let recorder=null,startedAt=0,shotAt=-1e9,simulated=true
+el('snap').onclick=()=>{
+  if(!upright(film,brush,simulated))return
+  save('duck-photo-'+stamp()+'.png',film.toDataURL('image/png'))
+  shotAt=performance.now()
+  el('flash').classList.remove('on');void el('flash').offsetWidth;el('flash').classList.add('on')
+}
+function stopRecording(){if(recorder?.state==='recording')recorder.stop()}
+window.stopRecording=stopRecording
+el('record').onclick=()=>{
+  if(recorder)return stopRecording()
+  if(!upright(film,brush,simulated))return
+  const type=['video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),parts=[]
+  recorder=new MediaRecorder(film.captureStream(30),{mimeType:type})
+  recorder.ondataavailable=e=>parts.push(e.data)
+  recorder.onstop=()=>{
+    const url=URL.createObjectURL(new Blob(parts,{type}))
+    save('duck-video-'+stamp()+'.'+type.split('/')[1],url)
+    setTimeout(()=>URL.revokeObjectURL(url),1000)
+    recorder=null;filming()
+  }
+  recorder.start(1000);startedAt=performance.now();filming()
+}
+// Draws the next video frame and keeps the recording badge up to date.
+function filming(){
+  const on=!!recorder
+  el('pip').classList.toggle('recording',on)
+  el('record').setAttribute('aria-pressed',String(on))
+  el('record').title=el('record').ariaLabel=on?'Stop recording':'Record video'
+  if(!on)return
+  upright(film,brush,simulated)
+  const s=Math.floor((performance.now()-startedAt)/1000)
+  el('recTime').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')
+}
+// ponytail: assumes a 62° vertical camera angle and no lens distortion, as Look at does.
+function colourAt(image,point){
+  const p=cam.worldToLocal(point.clone()) // x right, y down, z forward
+  if(!image||p.z<=0)return null
+  const f=image.height/2/Math.tan(31*Math.PI/180)
+  const u=Math.floor(image.width/2+p.x/p.z*f),v=Math.floor(image.height/2+p.y/p.z*f)
+  if(u<0||v<0||u>=image.width||v>=image.height)return null
+  const i=4*(v*image.width+u),d=image.data
+  return new T.Color().setRGB(d[i]/255,d[i+1]/255,d[i+2]/255,T.SRGBColorSpace)
+}
+let mapped=null,mappedAt=0
+function buildMap(s,frame,directions,demo){
+  const on=el('mapToggle').getAttribute('aria-pressed')==='true'
+  if(window.voxels.use(demo?'sim':el('host').value))window.floorOverlay.forget()
+  window.voxels.show(s.odom,el('solidView').checked)
+  drawMapCard(s.odom)
+  const taking=on&&window.voxels.ready(s.safety)
+  el('mapCard').classList.toggle('mapping',on)
+  el('mapCard').classList.toggle('paused',on&&!taking)
+  el('mapBadge').textContent=taking?'Mapping':'Paused'
+  el('savePly').disabled=!window.voxels.count
+  el('savePng').disabled=!window.floorOverlay.has
+  if(!on||!window.voxels.ready(s.safety)||!frame||frame===mapped||!directions||!s.odom?.position)return
+  if(!(demo||s.frames?.tof)||performance.now()-mappedAt<150)return
+  mapped=frame;mappedAt=performance.now()
+  base.updateMatrixWorld(true)
+  const points=[]
+  frame.distance_mm.forEach((mm,i)=>{
+    if([5,9].includes(frame.status[i])&&mm>0&&directions[i])
+      points.push(sensor.localToWorld(new V(...directions[i]).multiplyScalar(mm/1000)))
+  })
+  const image=demo||s.frames?.camera?photo(demo):null
+  window.voxels.add(sensor.localToWorld(new V()),points,points.map(p=>colourAt(image,p)),s.odom)
+}
+// The camera picture in the 3D view: 33 cm wide, 60 cm in front of the camera, as in the first version.
+const reach=.6,span=.33,film3d=document.createElement('canvas'),brush3d=film3d.getContext('2d')
+const screen=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({side:T.DoubleSide,fog:false,transparent:true,opacity:.9}))
+screen.position.z=reach;screen.rotation.x=Math.PI // the camera frame has y down and z forward
+const corners=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].map(([x,y])=>new V(x,y,1))
+const outline=new T.LineSegments(new T.BufferGeometry().setFromPoints(
+  corners.flatMap((c,i)=>[new V(),c,c,corners[(i+1)%4]])),new T.LineBasicMaterial({color:0xffcd86,fog:false}))
+cam.add(screen,outline)
+screen.visible=outline.visible=false
+let filmedAt=0
+function showCamera(demo,placed){
+  const on=el('camView').checked&&placed
+  outline.visible=on&&el('frustum').checked
+  if(!on){screen.visible=false;return}
+  if(performance.now()-filmedAt<100)return
+  filmedAt=performance.now()
+  const {width,height}=film3d
+  if(!upright(film3d,brush3d,demo,320))return
+  captureMarks()
+  if(!screen.material.map||film3d.width!==width||film3d.height!==height){
+    screen.material.map?.dispose()
+    screen.material.map=new T.CanvasTexture(film3d)
+    screen.material.map.colorSpace=T.SRGBColorSpace
+    screen.material.needsUpdate=true
+  }
+  screen.material.map.needsUpdate=true
+  const tall=span*film3d.height/film3d.width
+  screen.scale.set(span,tall,1);outline.scale.set(span,tall,reach)
+  screen.visible=true
+}
+// The same flash and recording badge as on the camera card. They are not part of the photo or video.
+function captureMarks(){
+  const {width:w,height:h}=film3d,now=performance.now()
+  if(recorder){
+    brush3d.strokeStyle='#ff3b4e';brush3d.lineWidth=8;brush3d.strokeRect(0,0,w,h)
+    brush3d.fillStyle='#000b';brush3d.fillRect(10,10,142,28)
+    brush3d.fillStyle='#fff';brush3d.font='bold 18px monospace';brush3d.fillText('REC '+el('recTime').textContent,47,30)
+    brush3d.fillStyle='#ff3b4e'
+    if((now-startedAt)%1000<500){brush3d.beginPath();brush3d.arc(31,24,8,0,2*Math.PI);brush3d.fill()}
+  }
+  const flash=1-(now-shotAt)/500
+  if(flash>0){brush3d.fillStyle='rgba(255,255,255,'+Math.min(flash,.95)+')';brush3d.fillRect(0,0,w,h)}
+}
 function update(s,model,frame,demo,turn=0){
   turning=Math.abs(turn)>.05
+  simulated=demo
+  filming()
+  el('snap').disabled=el('record').disabled=demo?!s.joints:el('video').readyState<2
   canPush=demo&&!!s.joints
   if(!canPush)for(const m of markers)m.visible=false
   scene.fog.density=.095
   surroundings.visible=demo&&!!s.joints
-  window.floorOverlay.position(s.odom)
+  window.floorOverlay.show(el('floorView').checked,s.odom)
   base.visible=!!s.joints?.length
-  if(!base.visible)return
+  if(!base.visible)return window.voxels.show(s.odom,false)
   base.position.z=demo?s.odom.position[2]:(model?.trunk_height_m||tree.pose[0][2])
   place(base,[[0,0,base.position.z],s.imu?.quat||[1,0,0,0]])
   // Keep the origin near the duck. Translate the repeating floor by odometry.
@@ -142,8 +293,12 @@ function update(s,model,frame,demo,turn=0){
     }
   }
   const directions=demo?beams:model?.tof_beams
+  buildMap(s,frame,directions,demo)
   sensor.visible=el('cloud').checked&&!!frame&&!!directions&&(demo||!!s.frames?.tof)
   rays.visible=el('rays').checked
+  el('rays').disabled=!el('cloud').checked
+  el('frustum').disabled=!el('camView').checked
+  showCamera(demo,demo||!!s.frames?.camera)
   if(sensor.visible){
     let n=0
     frame.distance_mm.forEach((mm,i)=>{
@@ -253,7 +408,8 @@ topOrbit.addEventListener('end',()=>{
 el('top').onclick=()=>{
   topView=!topView
   topOrbit.enabled=topView;orbit.enabled=!topView
-  el('top').textContent=topView?'3D view':'Top view'
+  el('top').classList.toggle('top',topView)
+  el('top').title=el('top').ariaLabel=topView?'3D view':'Top view'
   if(!topView){if(following)follow(true);return}
   turned=0;held=null;restUntil=0
   topEye.zoom=1;topEye.updateProjectionMatrix()

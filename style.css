@@ -21,7 +21,6 @@ summary{font:16px Anton;letter-spacing:1.2px;text-transform:uppercase}
 summary::marker{color:var(--gold);font-size:12px}
 details[open] summary{margin-bottom:9px}
 .opts{display:grid;gap:5px}
-.views{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #follow[aria-pressed=true]{background:var(--gold);color:#101010}
 .opts{grid-template-columns:1.3fr 1fr;margin:9px 0}
 label{display:flex;align-items:center;font-size:13px;gap:4px}
@@ -131,7 +130,32 @@ footer #vitals[hidden]+.brand{margin-left:auto}
 #volbox:popover-open{display:flex}
 #volume{width:180px;margin:0}#volText{min-width:4ch;text-align:right}
 /* Camera picture-in-picture: 360 px wide on the 1280 px Steam Deck screen. */
-#pip{position:fixed;z-index:1;top:70px;right:14px;width:min(360px,28vw);margin:0}
+#cards{position:fixed;z-index:1;top:70px;right:14px;bottom:72px;width:clamp(244px,28vw,360px);overflow:auto;pointer-events:none;scrollbar-width:thin}
+#map3d{display:block;width:100%;aspect-ratio:640/420;border:1px solid var(--line);border-radius:6px;background:#000;touch-action:none}
+/* Card tools sit on the title line, and go when the card is minimized. */
+summary:has(.tools){position:relative}
+.tools{position:absolute;right:0;top:50%;translate:0 -50%;display:flex;gap:10px}
+#viewCard .opts{margin:0}
+label:has(input:disabled){opacity:.35;cursor:default}
+.tools text{fill:currentColor;stroke:none;font:700 14px system-ui}
+#top .deep,#top.top .flat{display:none}#top.top .deep{display:block}
+.tools button{display:grid;place-items:center;width:26px;height:26px;min-height:0;border-radius:6px;padding:0;background:none;border:0;color:var(--cream)}
+.tools button:disabled{opacity:.3;cursor:default}
+.tools .icon{width:22px;height:22px}
+#record .square,#record[aria-pressed=true] .dot{display:none}
+#record .dot{fill:#ff3b4e;stroke:none}
+#record[aria-pressed=true]{color:#ff3b4e}#record[aria-pressed=true] .square{display:block;fill:currentColor}
+/* What a card is doing, on top of its picture. */
+.shot{position:relative}
+.badge{position:absolute;top:7px;left:7px;display:none;align-items:center;gap:6px;padding:2px 8px;border-radius:5px;background:#000b;font:600 12px ui-monospace,monospace;text-transform:uppercase;pointer-events:none}
+.badge::before{content:'';width:9px;height:9px;border-radius:50%;background:#ff3b4e;animation:blink 1s steps(2,start) infinite}
+.recording .badge,.mapping .badge{display:flex}
+.paused .badge::before{background:var(--gold);animation:none}
+.recording #arena,.recording #video{outline:2px solid #ff3b4e;outline-offset:-2px}
+#flash{position:absolute;inset:0;border-radius:6px;background:#fff;opacity:0;pointer-events:none}
+#flash.on{animation:flash .5s ease-out}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+@keyframes blink{to{visibility:hidden}}
 #arena,#video{display:block;width:100%;aspect-ratio:640/420;height:auto;object-fit:contain;background:#000;border:1px solid var(--line);border-radius:6px}
 #arena[hidden],#video[hidden]{display:none}
 /* A quarter turn swaps the video's sides: size it so that the turned picture fills the card. */
