@@ -3,6 +3,8 @@
 const skillLabels={sit_toggle:'Sit / stand',ground_pick:'Ground pick',kick_left:'Kick left',kick_right:'Kick right',roulade:'Roll',excited:'Excited',yes:'Yes',no:'No'}
 const modeLabels={explore:'Explore',laser:'Laser',soccer:'Football'}
 const routes={explore:'robot.autonomous',laser:'robot.laserTrack',soccer:'robot.soccer'}
+let poweredOff=false // a shutdown was sent to this robot
+let askedSit=false // the user asked to sit; motors off also sits the duck, but needs no hint
 let seated=null,auto='',mapTime=0,actionWait=0,turnUntil=0,kickAfter=0
 let gesture='',gestureStart=0
 function toggleLight(){
@@ -28,20 +30,24 @@ function canPower(name){
 // a gamepad hold is its own confirmation.
 function runPower(name,ask){
   if(name==='off'){
+    askedSit=false
     // Nothing to power off in the simulator. A robot sits down first, then switches itself off.
-    if(demo||!session?.ready)return
+    if(demo)return show('note','Sim cannot power off')
+    if(!session?.ready)return
     if(ask&&!confirm('Power off the robot? It sits down and switches off. You must switch it on by hand.'))return
     clearAuto()
-    if(armed)stop('Drive disarmed')
+    if(armed)stop('Disarmed')
     rpc('robot.shutdown')
+    poweredOff=true
     return
   }
   if(!canPower(name))return
+  if(name==='motors')askedSit=false
   const off=name==='motors'?motorsOn():name==='policy'&&policyOn()
   const label=name==='home'?'Home pose':(name==='motors'?'Motors ':'Policy ')+(off?'off':'on')
   if(ask&&!demo&&!(name==='policy'&&off)&&!confirm(label+'? The robot will move. Keep the area clear.'))return
   clearAuto()
-  if(armed)stop('Drive disarmed')
+  if(armed)stop('Disarmed')
   if(demo)window.practice.action(name==='home'?'home':name+(off?'_off':'_on'))
   else if(name==='policy')rpc('robot.enable',{on:!off})
   else if(name==='motors')rpc(off?'robot.rest':'robot.init')
@@ -164,6 +170,7 @@ function startSkill(name){
   if(!actionAllowed()||auto||gesture||now()<actionWait||(!demo&&liveMode()))return
   if(name!=='sit_toggle'&&(demo?state.policy==='sit':seated))return
   if(!installed.has(name))return
+  if(name==='sit_toggle')askedSit=true
   if(demo&&(emotions.includes(name)||emoteFrames[name]))startGesture(name)
   else if(demo)window.practice.action(name)
   else rpc('robot.do',{skill:name})
@@ -199,6 +206,7 @@ function clearAuto(){
   auto=''
 }
 function resetActions(){
+  askedSit=false
   gesture='';idleEmote=false;wake();setLooking(false);seated=null;auto='';actionWait=turnUntil=kickAfter=mapTime=0
   setMapping(false)
   installSkills(demo?Object.keys({...skillLabels,...emotes}):[])

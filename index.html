@@ -4,6 +4,25 @@
 <title>Duck Deck</title>
 <link rel="icon" type="image/svg+xml" href="assets/kamath_robotics_favicon.svg">
 <link rel="stylesheet" href="style.css">
+<canvas id="world"></canvas>
+<header><strong>DUCK <i>DECK</i></strong>
+<div id="link"><input id="host" aria-label="Robot IP" placeholder="Robot IP"><button id="connect">Connect</button><b id="status"></b><span id="batt" title="Robot battery" hidden><i><u></u></i><span id="power"></span></span></div><button id="vol" popovertarget="volbox" aria-label="Volume" title="Volume"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w1" d="M16 9.5a3.5 3.5 0 0 1 0 5"/><path class="w2" d="M18.5 7a7 7 0 0 1 0 10"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><div id="volbox" popover><input id="volume" type="range" min="0" max="100" step="5" aria-label="Volume level"><b id="volText"></b></div><button id="pad" aria-haspopup="dialog" aria-label="Controls" title="Controls"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M15 4v4M4 12h3M11 12h9M9 10v4M4 18h11M19 18h1M17 16v4"/></svg></button><button id="full" aria-label="Fullscreen" title="Fullscreen"><svg class="icon enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="icon leave" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></header>
+<div id="panels">
+<aside>
+<details id="viewCard"><summary>View<span class="tools"><button id="follow" title="Follow the duck" aria-label="Follow the duck" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><button id="top" title="Top view" aria-label="Top view"><svg class="icon flat" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17" text-anchor="middle">2D</text></svg><svg class="icon deep" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17" text-anchor="middle">3D</text></svg></button></span></summary>
+<div class="opts"><label><input id="cloud" type="checkbox" checked>ToF</label><label><input id="camView" type="checkbox">Camera</label><label><input id="floorView" type="checkbox">2D map</label><label><input id="rays" type="checkbox">Rays</label><label><input id="frustum" type="checkbox" disabled>Frustum</label><label><input id="solidView" type="checkbox">3D map</label></div>
+</details>
+<details open id="actions"><summary>Actions</summary>
+<div class="grid"><div id="skills"></div>
+<button id="look" aria-pressed="false">Look at</button>
+<div id="modes">
+<button data-mode="explore">Explore</button><button data-mode="laser">Laser</button>
+<button data-mode="soccer">Football</button><button id="mapToggle" aria-pressed="false">Mapping</button>
+</div></div>
+</details>
+<details open id="emotes"><summary>Emotes</summary><div id="emoteList"></div></details>
+
+</aside>
 <!-- Camera card: the simulator draws into #arena, a real robot plays in #video. Tap the title to minimize it. -->
 <div id="cards">
 <details open id="pip"><summary>Camera<span class="tools"><button id="snap" title="Take a picture" aria-label="Take a picture"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button id="record" title="Record video" aria-label="Record video" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle class="ring" cx="12" cy="12" r="9"/><circle class="dot" cx="12" cy="12" r="4.5"/><rect class="square" x="8" y="8" width="8" height="8" rx="1"/></svg></button></span></summary>
@@ -17,29 +36,11 @@
 <div class="shot"><canvas id="map3d"></canvas><b class="badge" id="mapBadge">Mapping</b></div>
 </details>
 </div>
-<canvas id="world"></canvas>
-<header><strong>DUCK <i>DECK</i></strong>
-<div id="link"><input id="host" aria-label="Robot IP" placeholder="Robot IP"><button id="connect">Connect</button><b id="status"></b><span id="batt" title="Robot battery" hidden><i><u></u></i><span id="power"></span></span></div><button id="vol" popovertarget="volbox" aria-label="Volume" title="Volume"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w1" d="M16 9.5a3.5 3.5 0 0 1 0 5"/><path class="w2" d="M18.5 7a7 7 0 0 1 0 10"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><div id="volbox" popover><input id="volume" type="range" min="0" max="100" step="5" aria-label="Volume level"><b id="volText"></b></div><button id="pad" aria-haspopup="dialog" aria-label="Controls" title="Controls"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M15 4v4M4 12h3M11 12h9M9 10v4M4 18h11M19 18h1M17 16v4"/></svg></button><button id="full" aria-label="Fullscreen" title="Fullscreen"><svg class="icon enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="icon leave" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></header>
-<aside>
-<details id="viewCard"><summary>View<span class="tools"><button id="follow" title="Follow the duck" aria-label="Follow the duck" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><button id="top" title="Top view" aria-label="Top view"><svg class="icon flat" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17" text-anchor="middle">2D</text></svg><svg class="icon deep" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17" text-anchor="middle">3D</text></svg></button></span></summary>
-<div class="opts"><label><input id="cloud" type="checkbox" checked>ToF points</label><label><input id="rays" type="checkbox">ToF rays</label><label><input id="camView" type="checkbox">Camera</label><label><input id="frustum" type="checkbox" disabled>Frustum</label><label><input id="floorView" type="checkbox">Floor map</label><label><input id="solidView" type="checkbox">3D map</label></div>
-</details>
-<details open id="actions"><summary>Actions</summary>
-<div class="grid"><div id="skills"></div>
-<button id="look" aria-pressed="false">Look at</button>
-<div id="modes">
-<button data-mode="explore">Explore</button><button data-mode="laser">Laser</button>
-<button data-mode="soccer">Football</button><button id="mapToggle" aria-pressed="false">Mapping</button>
-</div></div>
-</details>
-<details open id="emotes"><summary>Emotes</summary><div id="emoteList"></div></details>
-
-</aside>
-<div id="legend">distance 0.1 m <i></i> 4 m</div>
-<div id="motion"></div>
-<footer><button id="arm">Arm drive</button><div id="guide"><span id="controls">Head + Drive</span><br><span id="note">Loading simulation…</span></div>
+</div>
+<div id="row"><div id="driveMode" aria-label="Drive mode, select with the D-pad or arrow keys"><span data-pad="14">← Drive</span><span data-pad="12">↑ Head</span><span data-pad="13">↓ Body</span><span data-pad="15">→ Head + Drive</span></div><div id="switches"><span id="swPolicy">Policy</span><span id="swMotors">Motors</span><span id="swPower">Power</span></div></div>
+<footer><button id="arm">Arm drive</button><div id="guide"><span id="controls">Head + Drive</span><br><span id="hint"></span><span id="note">Loading…</span></div>
 <select id="speed" aria-label="Drive speed"><option value=".25">25%</option><option value=".5">50%</option><option value="1">100%</option></select>
-<div id="driveMode" aria-label="Drive mode, select with the D-pad or arrow keys"><span data-pad="14">← Drive</span><span data-pad="12">↑ Head</span><span data-pad="13">↓ Body</span><span data-pad="15">→ Head + Drive</span></div><div id="vitals" aria-label="Power and health"><span id="health"><span id="healthy"></span> · <span id="safety"></span></span><i>·</i><div id="temps"><span>Board <span id="cpuTemp"></span>°C</span><i>·</i><span>Motor <span id="motorTemp"></span>°C</span></div></div><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a>
+<div id="vitals" aria-label="Power and health"><span id="health"><span id="healthy"></span> · <span id="safety"></span></span><i>·</i><div id="temps"><span>Board <span id="cpuTemp"></span>°C</span><i>·</i><span>Motor <span id="motorTemp"></span>°C</span></div></div><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a>
 </footer>
 <dialog id="tester" aria-labelledby="testTitle">
 <div class="row"><summary id="testTitle">Controls</summary><button id="unbind">Reset all</button><form method="dialog"><button>Done</button></form></div>
@@ -47,8 +48,8 @@
 <p>Drive stopped · <span id="bindNote">Tap a box to change it</span></p>
 <div class="for-keyboard">
 <ul class="map">
-<li data-bind="keys KeyW KeyS KeyA KeyD"><b>W/S/A/D</b> <span>Walk · strafe / turn</span></li>
-<li data-bind="keys KeyI KeyK KeyJ KeyL"><b>I/K/J/L</b> <span>Look / turn</span></li>
+<li class="wide" data-bind="keys KeyW KeyS KeyA KeyD"><b>W/S/A/D</b> <span>Move</span><small>Drive: walk/strafe · Head+Drive: walk/turn · Head: look · Body: height/lean</small></li>
+<li class="wide" data-bind="keys KeyI KeyK KeyJ KeyL"><b>I/K/J/L</b> <span>Look</span><small>Drive: turn · Head+Drive: look · Head: neck/roll · Body: look</small></li>
 <li data-bind="keys KeyT"><b>T</b> <span>Sit / stand</span></li>
 <li data-bind="keys KeyG"><b>G</b> <span>Ground pick</span></li>
 <li data-bind="keys KeyF"><b>F</b> <span>Flashlight</span></li>
@@ -73,8 +74,8 @@
 <div class="for-deck">
 <select id="device" aria-label="Input device"></select>
 <ul class="map">
-<li data-bind="stick 0"><b>LJoy</b> <span>Walk · strafe / turn</span></li>
-<li data-bind="stick 1"><b>RJoy</b> <span>Look / turn</span></li>
+<li class="wide" data-bind="stick 0"><b>LJoy</b> <span>Move</span><small>Drive: walk/strafe · Head+Drive: walk/turn · Head: look · Body: height/lean</small></li>
+<li class="wide" data-bind="stick 1"><b>RJoy</b> <span>Look</span><small>Drive: turn · Head+Drive: look · Head: neck/roll · Body: look</small></li>
 <li id="btn0" data-bind="button 0"><b>A</b> <span>Sit / stand</span></li>
 <li id="btn1" data-bind="button 1"><b>B</b> <span>Ground pick</span></li>
 <li id="btn2" data-bind="button 2"><b>X</b> <span>Flashlight</span></li>

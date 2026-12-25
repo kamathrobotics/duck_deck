@@ -97,7 +97,7 @@ function build(n,parent){
   n.children.forEach(child=>build(child,pivot))
 }
 build(tree,base)
-// Turbo from 0.1 to 4 m, styled as in kiwi_web. The legend in index.html shows the same scale.
+// Turbo from 0.1 to 4 m, styled as in kiwi_web.
 const turbo=[0x30123b,0x4686fa,0x1ae4b6,0xa2fc3c,0xfaba39,0xe4460a,0x7a0403].map(c=>new T.Color(c))
 function byDistance(m){
   const x=Math.max(0,Math.min(1,(m-.1)/3.9))*(turbo.length-1),i=Math.min(turbo.length-2,Math.floor(x))

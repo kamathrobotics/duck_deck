@@ -1,8 +1,9 @@
 @font-face{font-family:Anton;src:url(Anton.ttf)}
 *{box-sizing:border-box}
 body{margin:0;color:#ebeff5;background:#0d1219;font:14px system-ui;--gold:#ff7a2f}
-#world{display:block;touch-action:none}
-header,footer,aside,#legend,#motion{position:fixed;left:14px;right:14px}
+/* Fixed, so a canvas sized for a wider window never stretches the page. */
+#world{display:block;position:fixed;left:0;top:0;touch-action:none}
+header,footer,aside{position:fixed;left:14px;right:14px}
 header,footer,details{background:#0b0e13ed;border:1px solid #29313a;border-radius:10px;padding:10px}
 header,footer,.row{display:flex;align-items:center;gap:10px}
 header{top:12px;padding:7px 12px}
@@ -26,12 +27,9 @@ details[open] summary{margin-bottom:9px}
 label{display:flex;align-items:center;font-size:13px;gap:4px}
 input{accent-color:var(--gold)}input[type=range]{width:105px;margin-left:auto}
 .row{justify-content:space-between;color:#acb6c4;border-top:1px solid #232c35;padding:5px 0;font-size:13px}
-b,#motion,#legend,#note{font:13px monospace;color:#fff4da}
+b,#note{font:13px monospace;color:#fff4da}
 #power b{font:bold 20px monospace}meter{width:100%;height:17px}
-#legend,#motion{pointer-events:none;text-align:center;bottom:131px;color:#b5c3cd}
-#motion{bottom:106px}#note{color:#ffac52}
-#legend{left:50%;right:auto;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:3px 10px;background:var(--panel);border:1px solid #fff2;border-radius:10px;white-space:nowrap}
-#legend i{width:80px;height:6px;border-radius:3px;background:linear-gradient(90deg,#30123b,#4686fa,#1ae4b6,#a2fc3c,#faba39,#e4460a,#7a0403)}
+#note{color:#ffac52}
 footer{bottom:12px}#guide{font-size:13px;line-height:1.7}
 @media(max-height:740px){details{padding:7px}.row{padding:3px 0}}
 #actions .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#skills,#modes{display:contents}
@@ -71,7 +69,10 @@ aside:not(.right) .row{padding-block:3px}
 #padButtons{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;font-size:13px}
 #padButtons span{padding:8px 2px}
 @media(max-height:700px){#tester{padding:8px 16px}#tester p{margin:4px 0}}
-#driveMode{position:fixed;left:50%;bottom:68px;transform:translateX(-50%);display:flex;gap:4px;white-space:nowrap;font:600 12px system-ui}
+/* The lowest row above the footer: drive modes on the left, status on the right. */
+#row{position:fixed;left:14px;right:14px;bottom:calc(var(--foot,48px) + 20px);display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px;pointer-events:none}
+#row.stack #driveMode,#row.stack #switches{flex-basis:100%;justify-content:center;margin:0}
+#driveMode{display:flex;flex-wrap:wrap;pointer-events:auto;gap:4px;white-space:nowrap;font:600 12px system-ui}
 #driveMode span{padding:6px 8px;border:1px solid #29313a;border-radius:6px;background:var(--panel);color:#8d96a0}
 #driveMode [aria-current]{background:#ff7a2f;border-color:#ff7a2f;color:#111}
 .pick{display:flex;gap:8px;margin-top:10px}.pick button{flex:1}
@@ -82,7 +83,7 @@ aside:not(.right) .row{padding-block:3px}
 body[data-scheme=keyboard] .for-deck,body[data-scheme=deck] .for-keyboard{display:none}
 
 /* Fixed widths, so the footer does not move when the text changes. */
-#guide{flex:0 1 250px;min-width:0}
+#guide{flex:0 1 340px;min-width:0}
 #arm{width:100px;flex:none}
 #vitals{flex:none;width:165px;line-height:1.35;margin-left:auto;font:12px monospace;color:#fff4da;white-space:nowrap;overflow:hidden}
 #health{display:block;overflow:hidden;text-overflow:ellipsis}
@@ -111,7 +112,7 @@ body[data-scheme=keyboard] .for-deck,body[data-scheme=deck] .for-keyboard{displa
 header,footer{height:48px;padding-block:6px}
 header button,#host,#batt,footer button,footer select{min-height:34px;padding-block:4px}
 strong,header strong{font-size:29px;line-height:1.1}
-aside{top:70px;bottom:72px}
+aside{top:calc(var(--head,48px) + 22px);bottom:var(--stack,104px)}
 /* Health: two lines at a fixed width, state above temperatures. */
 footer #vitals{margin-left:auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:0;width:195px;height:34px;line-height:17px;font-size:11px;white-space:nowrap;border-left:1px solid var(--line);padding-left:12px}
 #health{display:block;border-left:0;padding-left:0}
@@ -126,22 +127,40 @@ footer #vitals[hidden]{display:none}
 footer #vitals[hidden]+.brand{margin-left:auto}
 /* Volume: the speaker shows the level, the slider opens under the top bar. */
 #vol[data-level="0"] .w1,#vol[data-level="0"] .w2,#vol[data-level="1"] .w2,#vol:not([data-level="0"]) .mute{display:none}
-#volbox{position:fixed;inset:64px 14px auto auto;margin:0;padding:10px 12px;background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:10px;align-items:center;gap:10px}
+#volbox{position:fixed;inset:calc(var(--head,48px) + 16px) 14px auto auto;margin:0;padding:10px 12px;background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:10px;align-items:center;gap:10px}
 #volbox:popover-open{display:flex}
 #volume{width:180px;margin:0}#volText{min-width:4ch;text-align:right}
 /* Camera picture-in-picture: 360 px wide on the 1280 px Steam Deck screen. */
-#cards{position:fixed;z-index:1;top:70px;right:14px;bottom:72px;width:clamp(244px,28vw,360px);overflow:auto;pointer-events:none;scrollbar-width:thin}
+#cards{position:fixed;z-index:1;top:calc(var(--head,48px) + 22px);right:14px;bottom:var(--stack,104px);width:clamp(244px,28vw,360px);overflow:auto;pointer-events:none;scrollbar-width:thin}
 #map3d{display:block;width:100%;aspect-ratio:640/420;border:1px solid var(--line);border-radius:6px;background:#000;touch-action:none}
 /* Card tools sit on the title line, and go when the card is minimized. */
 summary:has(.tools){position:relative}
-.tools{position:absolute;right:0;top:50%;translate:0 -50%;display:flex;gap:10px}
-#viewCard .opts{margin:0}
+.tools{position:absolute;right:0;top:50%;translate:0 -50%;display:flex;gap:8px}
+/* The View switches are checkboxes that look like the Actions buttons. */
+#viewCard .opts{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
+#viewCard .opts label{position:relative;display:grid;place-items:center;min-height:39px;padding:4px 3px;border:1px solid #404750;border-radius:5px;background:#20262c;font:600 13px system-ui;color:#fff}
+#viewCard .opts input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:inherit}
+#viewCard .opts label:has(:checked:enabled){background:var(--gold);color:#101010}
+#viewCard .opts label:has(:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
+/* Policy, motors and power: a green lamp is on, a red one off, a grey one unknown. */
+#switches{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;white-space:nowrap;pointer-events:none;font:600 12px system-ui;color:var(--cream)}
+#switches span{display:flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+#switches span::before{content:'';width:9px;height:9px;border-radius:50%;background:#59636f}
+#switches [data-on=true]::before{background:#35e07c;box-shadow:0 0 6px #35e07c}
+#switches [data-on=false]::before{background:#ff3b4e;box-shadow:0 0 6px #ff3b4e}
+/* A hint takes the message line while it applies. */
+#hint,#note{font:13px monospace;color:#ffac52}
+#hint{display:block}#hint:empty{display:none}#hint:not(:empty)+#note{display:none}
+#driveMode span,#switches span{display:flex;align-items:center;height:29px;padding-block:0}
+#driveMode [data-next]{border:1px dashed #ff7a2f;color:var(--cream)}
+.map li.wide{grid-column:1/-1}
+.map small{display:block;color:#acb6c4;font-size:11px}
 label:has(input:disabled){opacity:.35;cursor:default}
 .tools text{fill:currentColor;stroke:none;font:700 14px system-ui}
 #top .deep,#top.top .flat{display:none}#top.top .deep{display:block}
-.tools button{display:grid;place-items:center;width:26px;height:26px;min-height:0;border-radius:6px;padding:0;background:none;border:0;color:var(--cream)}
+.tools button{display:grid;place-items:center;width:34px;height:34px;min-height:0;border-radius:7px;padding:0;background:none;border:0;color:var(--cream)}
 .tools button:disabled{opacity:.3;cursor:default}
-.tools .icon{width:22px;height:22px}
+.tools .icon{width:27px;height:27px}
 #record .square,#record[aria-pressed=true] .dot{display:none}
 #record .dot{fill:#ff3b4e;stroke:none}
 #record[aria-pressed=true]{color:#ff3b4e}#record[aria-pressed=true] .square{display:block;fill:currentColor}
@@ -162,3 +181,19 @@ label:has(input:disabled){opacity:.35;cursor:default}
 #video[data-rotation="90"],#video[data-rotation="270"]{width:65.625%;aspect-ratio:420/640;margin:-17.1875% auto}
 #emoteList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 #emoteList button{font-size:12px;padding:6px 2px;min-height:36px}
+strong,header strong{white-space:nowrap}
+/* Too narrow for panels on both sides: one column of the usual width that scrolls, down to the lowest rows.
+   The top and bottom bars wrap onto more lines. */
+@media(max-width:559px){
+  header,footer{left:8px;right:8px;height:auto;flex-wrap:wrap;gap:6px}
+  header strong{margin-right:auto;font-size:clamp(20px,7vw,29px)}
+  #link{order:1;width:100%;margin:0;gap:6px}
+  #host{flex:1;width:0;min-width:0}
+  #guide{flex:1 1 140px}
+  .brand{margin-left:auto;border-left:0;padding-left:0}
+  #row{left:8px;right:8px}
+  #panels{position:fixed;top:calc(var(--head,48px) + 20px);bottom:var(--stack,170px);left:8px;width:min(244px,100% - 16px);overflow:auto;overscroll-behavior:contain;pointer-events:none;scrollbar-width:thin}
+  #panels aside,#panels #cards{position:static;width:auto;overflow:visible}
+  #tester{padding:10px 12px}
+  .map{grid-template-columns:1fr}
+}
