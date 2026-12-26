@@ -1,0 +1,9 @@
+# `atomic-wait` has no WebAssembly backend. The detector runs on one thread here, so nothing waits.
+[package]
+name = "atomic-wait"
+version = "1.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "lib.rs"

@@ -9,9 +9,9 @@ let session=null, demo=true, armed=false, command=zero(), state={}, health={}
 let lastState=-Infinity,lastHealth=-Infinity,lastDepth=-Infinity
 const keys=new Set()
 let model=null,latest=null
-function depth({rows,cols,status,distance_mm}){
+function depth({rows,cols,status,distance_mm,t}){
   if(!cols||!rows||rows*cols!==distance_mm.length||status.length!==distance_mm.length)return
-  latest={rows,cols,status,distance_mm}
+  latest={rows,cols,status,distance_mm,t}
   lastDepth=now()
 }
 function render(){
@@ -42,17 +42,19 @@ let simReady=false,simStopped=false
 let gaze=[0,0,0,0],bodyPose=[0,0] // pitch, yaw, neck, roll; height and lean
 function simulate(){
   let next
-  try{next=window.practice.step([...command,gaze[2],gaze[0],gaze[1],gaze[3],...bodyPose],document.hidden)}
+  // Input 7-9 is the body, 10 says that something else drives the head.
+  try{next=window.practice.step([...command,gaze[2],gaze[0],gaze[1],gaze[3],...bodyPose,0,auto?1:0],document.hidden)}
   catch(e){show('note',e.message);simReady=false;state={};return}
   if(!next){simReady=false;state={};return}
   if(!simReady)show('note','Sim ready')
   simReady=true
   if(state.resets&&state.resets!==next.resets){
-    // Simulation time restarts at zero. Never reuse a previous run's turn deadline.
-    turnUntil=0
+    // Simulation time restarts at zero. Never reuse a previous run's kick deadline.
+    kickAfter=0
     if(auto!=='explore')clearAuto()
   }
   state=next
+  window.autod.sense(state,now()-lastDepth<1200?latest:null,command)
   state.joints[9]=Math.max(mouth,emoteMouth)*Math.PI/6
   state.lamp=light
   health={healthy:true,battery:{volts:7.92,percent:78},cpu_temp_c:46,motors:{max_c:37}}
@@ -76,7 +78,7 @@ function aim(next){
 function pose(next){
   const active=next.some(Boolean)||bodyPose.some(Boolean)
   bodyPose=next
-  if(!demo&&active)rpc('robot.pose',{z:next[0],roll:next[1],pitch:0})
+  if(!demo&&active)rpc('robot.pose',{z:next[0],roll:next[1],pitch:next[2]||0})
 }
 function beak(open){
   if(!demo&&(mouth||open))rpc('robot.mouth',{open})
@@ -312,7 +314,7 @@ function receive(s,msg){
   if(name==='map.grid'){drawMap(result);window.voxels.anchor(result.pose,state.odom)}
   if(name==='map.status'){
     if(result.unavailable)window.voxels.noMapService()
-    else window.voxels.status(!!result.state?.lost)
+    else window.voxels.status(result)
   }
   if(name==='robot.do')rpc('robot.policies')
   if(name==='robot.policies')seated=result.sitting??null
@@ -642,7 +644,7 @@ function loseInput(event){
   controller.lock()
   keys.clear()
   if(demo&&auto==='explore'){
-    command=zero();aim([0,0]);pose([0,0]);beak(0);sounds(0,0)
+    beak(0);sounds(0,0)
     return
   }
   if(armed||demo||mouth)stop((demo?'Stopped':'Disarmed')+' · '+(event?.type==='gamepaddisconnected'?'Controller':'Focus')+' lost')
@@ -675,6 +677,17 @@ function warn(device){
   }
 }
 let lastTick=now()
+// One Explore tick in the simulator: the brain's outputs, or an emote somebody asked for.
+function explore(input){
+  const step=window.autod.step(state,now()-lastDepth<1200?latest:null,!!gesture)
+  const hands=step?.soccer
+  command=state.policy!=='walk'||!step?zero():hands?autonomousInput('soccer'):step.cmd
+  if(gesture){aim(gestureAim(input));return}
+  // The brain's head pitch is positive up, the policy's is positive down.
+  aim(step?[-step.head[1],step.head[2],step.head[0],step.head[3]]:[0,0])
+  pose(step?.bodyActive?[step.body[0],step.body[2],step.body[1]]:[0,0])
+  emoteMouth=step?.mouth||0
+}
 function tick(){
   const t=now(),device=pad(),blocked=controller.blocked(device),p=blocked?null:device
   const [mode,left,right]=modes[stickMode]
@@ -709,9 +722,13 @@ function tick(){
     if(!drive.some(Boolean)&&!head.some(Boolean)&&!body.some(Boolean))simStopped=false
     const active=!blocked&&simReady&&!simStopped&&document.hasFocus()&&!$('host').matches(':focus')
     if(active&&auto&&drive.some(Boolean))clearAuto()
-    command=active&&state.policy==='walk'?(auto?autonomousInput():drive):zero()
-    pose(active&&!auto&&state.policy==='walk'?body:[0,0])
-    aim(active?gestureAim({drive,head,body}):[0,0])
+    // The brain walks on without the page's focus, as autod does on the robot.
+    if(auto==='explore'&&simReady)explore({drive,head,body})
+    else{
+      command=active&&state.policy==='walk'?(auto?autonomousInput():drive):zero()
+      pose(active&&!auto&&state.policy==='walk'?body:[0,0])
+      aim(active?gestureAim({drive,head,body}):[0,0])
+    }
     simulate()
   }
   render()
@@ -729,3 +746,23 @@ document.onfullscreenchange=()=>{
   const label=document.fullscreenElement?'Exit fullscreen':'Fullscreen'
   $('full').setAttribute('aria-label',label);$('full').title=label
 }
+// A camera or map card fills the space between the top and bottom bars. Its title line stays.
+function enlarge(card){
+  for(const c of [$('pip'),$('mapCard')]){
+    const on=c===card
+    c.classList.toggle('big',on)
+    const b=c.querySelector('.max')
+    b.title=on?'Make the card small':'Make the card large'
+    b.setAttribute('aria-label',b.title)
+  }
+}
+for(const card of [$('pip'),$('mapCard')]){
+  card.querySelector('.max').onclick=e=>{
+    e.preventDefault();e.currentTarget.blur()
+    if(card.classList.contains('big'))return enlarge(null)
+    card.open=true
+    enlarge(card)
+  }
+  card.querySelector('summary').addEventListener('click',e=>{if(card.classList.contains('big'))e.preventDefault()})
+}
+addEventListener('keydown',e=>{if(e.key==='Escape')enlarge(null)})

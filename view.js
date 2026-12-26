@@ -1,6 +1,7 @@
+import * as tags from './tags.js'
 import {floorMap,voxelMap,mapView} from './floor-map.js'
-import {action,mapGrid,record,mark,markers,target,surroundings,step,restart,bumped,sense} from './simulation.js'
-window.practice={step,restart,action,bumped,mapGrid,record,mark,get target(){return target}}
+import {action,dragBall,dragDuck,dropDuck,mark,markers,target,surroundings,step,restart,bumped,sense} from './simulation.js'
+window.practice={step,restart,action,bumped,mark,get target(){return target}}
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -17,7 +18,8 @@ const orbit=new OrbitControls(eye,renderer.domElement)
 orbit.enableDamping=true
 orbit.dampingFactor=.08
 orbit.minDistance=.25
-orbit.maxDistance=3
+// Zoom out as far as the 2D view does (`topOrbit.minZoom`): 6 m from the bottom of the screen to the top.
+orbit.maxDistance=3/Math.tan(20*Math.PI/180)
 orbit.maxPolarAngle=Math.PI/2-.03
 orbit.zoomToCursor=true
 orbit.touches.ONE=T.TOUCH.ROTATE
@@ -105,6 +107,8 @@ function byDistance(m){
 }
 const tof=group(base),cam=group(base)
 const sensor=group(tof)
+// The real sensor sits about 3° below where the head's kinematics say, and `maploc` allows for it.
+const mount=3*Math.PI/180
 const dots=new T.InstancedMesh(new T.SphereGeometry(.005,12,8),new T.MeshBasicMaterial({fog:false}),64)
 dots.frustumCulled=false
 sensor.add(dots)
@@ -189,31 +193,43 @@ function colourAt(image,point){
   const u=Math.floor(image.width/2+p.x/p.z*f),v=Math.floor(image.height/2+p.y/p.z*f)
   if(u<0||v<0||u>=image.width||v>=image.height)return null
   const i=4*(v*image.width+u),d=image.data
+  if(Math.max(d[i],d[i+1],d[i+2])<12)return null // a blank picture, not a colour
   return new T.Color().setRGB(d[i]/255,d[i+1]/255,d[i+2]/255,T.SRGBColorSpace)
 }
-let mapped=null,mappedAt=0
+let mapped=null,mappedAt=0,life=0
 function buildMap(s,frame,directions,demo){
   const on=el('mapToggle').getAttribute('aria-pressed')==='true'
-  if(window.voxels.use(demo?'sim':el('host').value))window.floorOverlay.forget()
+  // Another source has other maps. A simulator reset puts the duck back at the middle and starts its
+  // odometry again: what is mapped stays.
+  if(window.voxels.use(demo?'sim':el('host').value))window.floorOverlay.forget(),tags.forget()
+  if(demo&&s.resets!==life)life=s.resets,tags.atStart()
+  const place=demo?tags.placer(heading):null
   window.voxels.show(s.odom,el('solidView').checked)
-  drawMapCard(s.odom)
-  const taking=on&&window.voxels.ready(s.safety)
+  drawMapCard(s.odom,following)
+  const taking=on&&window.voxels.ready(s.safety)&&(!demo||!!place)
   el('mapCard').classList.toggle('mapping',on)
   el('mapCard').classList.toggle('paused',on&&!taking)
   el('mapBadge').textContent=taking?'Mapping':'Paused'
   el('savePly').disabled=!window.voxels.count
   el('savePng').disabled=!window.floorOverlay.has
-  if(!on||!window.voxels.ready(s.safety)||!frame||frame===mapped||!directions||!s.odom?.position)return
+  const max=el('mapCard').querySelector('.max')
+  max.disabled=!window.voxels.count&&!window.floorOverlay.has
+  if(max.disabled&&el('mapCard').classList.contains('big'))enlarge(null) // nothing left to show
+  if(!taking||!frame||frame===mapped||!directions||!s.odom?.position)return
   if(!(demo||s.frames?.tof)||performance.now()-mappedAt<150)return
   mapped=frame;mappedAt=performance.now()
   base.updateMatrixWorld(true)
   const points=[]
   frame.distance_mm.forEach((mm,i)=>{
     if([5,9].includes(frame.status[i])&&mm>0&&directions[i])
-      points.push(sensor.localToWorld(new V(...directions[i]).multiplyScalar(mm/1000)))
+      points.push(sensor.localToWorld(new V(...directions[i]).multiplyScalar(mm/1000/directions[i][0])))
   })
   const image=demo||s.frames?.camera?photo(demo):null
-  window.voxels.add(sensor.localToWorld(new V()),points,points.map(p=>colourAt(image,p)),s.odom)
+  const origin=sensor.localToWorld(new V()),colours=points.map(p=>colourAt(image,p))
+  // The simulator builds the maps as a robot would have to: from its own odometry and the tags, not
+  // from where the duck really is.
+  if(demo)window.voxels.add(place(origin),points.map(place),colours,{position:[0,0]})
+  else window.voxels.add(origin,points,colours,s.odom)
 }
 // The camera picture in the 3D view: 33 cm wide, 60 cm in front of the camera, as in the first version.
 const reach=.6,span=.33,film3d=document.createElement('canvas'),brush3d=film3d.getContext('2d')
@@ -245,9 +261,45 @@ function showCamera(demo,placed){
   screen.scale.set(span,tall,1);outline.scale.set(span,tall,reach)
   screen.visible=true
 }
+// Look at: the tapped point, held in the world, so the marker stays on what you tapped.
+const aim=new V(),tall=Math.tan(31*Math.PI/180)
+// ponytail: a real robot has no geometry here, so its point is 5 m out. Use ToF if near things drift.
+window.aimAt=(x,y)=>{
+  const ray=new T.Raycaster()
+  cam.getWorldPosition(ray.ray.origin)
+  ray.ray.direction.set(x,y,1).normalize().applyQuaternion(cam.getWorldQuaternion(new T.Quaternion()))
+  const hit=simulated&&ray.intersectObject(surroundings,true).find(h=>h.object.isMesh)
+  aim.copy(surroundings.worldToLocal(hit?hit.point:ray.ray.at(5,new V())))
+}
+// Where it is in the picture now, 0 to 1 from the top left.
+function aimed(width,height){
+  if(!lookHead)return null
+  const v=cam.worldToLocal(surroundings.localToWorld(aim.clone()))
+  const x=.5+v.x/v.z/(2*tall*width/height),y=.5+v.y/v.z/(2*tall)
+  return v.z>0&&x>=0&&x<=1&&y>=0&&y<=1?[x,y]:null
+}
+function markCard(demo){
+  const source=el(demo?'arena':'video'),turned=!demo&&Number(source.dataset.rotation||0)%180
+  let [w,h]=demo?[source.width,source.height]:[source.videoWidth,source.videoHeight]
+  if(turned)[w,h]=[h,w]
+  const at=el('pip').open&&!source.hidden&&w&&h&&aimed(w,h)
+  el('aim').hidden=!at
+  if(!at)return
+  const box=source.getBoundingClientRect(),frame=el('aim').parentElement.getBoundingClientRect(),scale=Math.min(box.width/w,box.height/h)
+  el('aim').style.left=box.x-frame.x+box.width/2+(at[0]-.5)*w*scale+'px'
+  el('aim').style.top=box.y-frame.y+box.height/2+(at[1]-.5)*h*scale+'px'
+}
 // The same flash and recording badge as on the camera card. They are not part of the photo or video.
 function captureMarks(){
-  const {width:w,height:h}=film3d,now=performance.now()
+  const {width:w,height:h}=film3d,now=performance.now(),at=aimed(w,h)
+  if(at){
+    const x=at[0]*w,y=at[1]*h
+    for(const [color,line] of [['#000',6],['#ffcd86',3]]){
+      brush3d.strokeStyle=color;brush3d.lineWidth=line
+      brush3d.beginPath();brush3d.arc(x,y,11,0,2*Math.PI);brush3d.stroke()
+      brush3d.beginPath();brush3d.arc(x,y,2,0,2*Math.PI);brush3d.stroke()
+    }
+  }
   if(recorder){
     brush3d.strokeStyle='#ff3b4e';brush3d.lineWidth=8;brush3d.strokeRect(0,0,w,h)
     brush3d.fillStyle='#000b';brush3d.fillRect(10,10,142,28)
@@ -258,14 +310,14 @@ function captureMarks(){
   const flash=1-(now-shotAt)/500
   if(flash>0){brush3d.fillStyle='rgba(255,255,255,'+Math.min(flash,.95)+')';brush3d.fillRect(0,0,w,h)}
 }
-function update(s,model,frame,demo,turn=0){
-  turning=Math.abs(turn)>.05
+function update(s,model,frame,demo){
   simulated=demo
   filming()
   el('snap').disabled=el('record').disabled=demo?!s.joints:el('video').readyState<2
   canPush=demo&&!!s.joints
   if(!canPush)for(const m of markers)m.visible=false
-  scene.fog.density=.095
+  // Thinner fog from far away, so zooming out does not black the arena out.
+  scene.fog.density=.095*Math.min(1,3/eye.position.distanceTo(orbit.target))
   surroundings.visible=demo&&!!s.joints
   window.floorOverlay.show(el('floorView').checked,s.odom)
   base.visible=!!s.joints?.length
@@ -281,11 +333,15 @@ function update(s,model,frame,demo,turn=0){
   const names=model?.joint_names||defaults
   jaw.rotation.y=s.joints[names.indexOf('mouth')]||0
   for(const [name,pivot] of Object.entries(joints))pivot.rotation.z=s.joints[names.indexOf(name)]||0
+  sensor.rotation.y=demo?mount:0
   if(demo){
     fromSite(tof,sites.tof)
     fromSite(cam,sites.head_camera)
     cam.quaternion.multiply(new T.Quaternion(-.5,.5,-.5,.5))
-    frame=sense(cam,tof,beams,el('arena'),s.lamp)
+    frame=sense(cam,sensor,beams,el('arena'),s.lamp)
+    // Stamped as the robot's is, 60 ms after the light was collected (`maploc` allows for it).
+    frame.t=s.t+.06
+    tags.look(s,cam,heading)
   }else{
     for(const [key,o] of [['tof',tof],['camera',cam]]){
       const p=s.frames?.[key]
@@ -294,6 +350,7 @@ function update(s,model,frame,demo,turn=0){
   }
   const directions=demo?beams:model?.tof_beams
   buildMap(s,frame,directions,demo)
+  markCard(demo)
   sensor.visible=el('cloud').checked&&!!frame&&!!directions&&(demo||!!s.frames?.tof)
   rays.visible=el('rays').checked
   el('rays').disabled=!el('cloud').checked
@@ -303,7 +360,7 @@ function update(s,model,frame,demo,turn=0){
     let n=0
     frame.distance_mm.forEach((mm,i)=>{
       if(![5,9].includes(frame.status[i])||mm<=0||!directions[i]||n>=64)return
-      const end=new V(...directions[i]).multiplyScalar(mm/1000)
+      const end=new V(...directions[i]).multiplyScalar(mm/1000/directions[i][0])
       dots.setMatrixAt(n,new T.Matrix4().makeTranslation(end.x,end.y,end.z))
       dots.setColorAt(n,byDistance(mm/1000))
       rays.geometry.attributes.position.setXYZ(n*2+1,end.x,end.y,end.z);n++
@@ -323,8 +380,8 @@ function update(s,model,frame,demo,turn=0){
 // Adapted from Pollen's chase camera in app/src/game/game.js, in Z-up axes.
 // Odometry moves the environment here, so compensate the camera by the same
 // translation before easing its target back toward the trunk.
-const homeRadius=Math.hypot(.55,.35,.7),pitch=.42
-let following=true,heading=0,filtered=0,bearing=0,tracking=false,turning=false
+const homeRadius=1.5,pitch=.42
+let following=true,heading=0,filtered=0,bearing=0
 let lastPosition=null,homePending=true,homed=false,homing=false
 const up=new V(0,0,1)
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
@@ -339,12 +396,11 @@ function follow(on){
   orbit.zoomToCursor=!on
   restUntil=0
   el('follow').setAttribute('aria-pressed',String(on))
-  if(on){filtered=bearing=heading;tracking=false;homing=true}
+  if(on){filtered=bearing=heading;homing=true}
 }
 function syncPosition(x,y){
   if(homePending){
     filtered=bearing=heading
-    tracking=false
     const radius=homed?eye.position.distanceTo(orbit.target):homeRadius
     orbit.target.copy(base.position)
     eye.position.copy(orbit.target).addScaledVector(behindDuck(heading),radius)
@@ -359,7 +415,7 @@ function syncPosition(x,y){
   lastPosition={x,y}
 }
 function chase(){
-  if(!base.visible||homePending)return
+  if(!base.visible||homePending||grab?.moved&&grab.what==='duck')return
   // With Follow off the view stays where you put it. With Follow on it waits for the rest time, then returns.
   if(following&&performance.now()>=restUntil){
     offset.copy(base.position).sub(orbit.target)
@@ -368,13 +424,10 @@ function chase(){
     eye.position.add(offset)
   }
   if(!following)return
-  filtered=wrap(filtered+wrap(heading-filtered)*(turning ? .5 : .04))
-  const error=wrap(filtered-bearing),before=bearing
-  if(turning||Math.abs(error)>.17)tracking=true
-  if(tracking){
-    bearing=wrap(bearing+error*(turning ? .5 : .10))
-    if(!turning&&Math.abs(error)<.03)tracking=false
-  }
+  // Two gentle filters and no start or stop threshold: the sway of each step does not reach the view.
+  filtered=wrap(filtered+wrap(heading-filtered)*.05)
+  const before=bearing
+  bearing=wrap(bearing+wrap(filtered-bearing)*.06)
   offset.copy(eye.position).sub(orbit.target).applyAxisAngle(up,wrap(bearing-before))
   if(homing){
     const radius=offset.length()
@@ -390,7 +443,9 @@ el('follow').onclick=()=>follow(!following)
 orbit.screenSpacePanning=false
 orbit.addEventListener('start',()=>{restUntil=Infinity})
 orbit.addEventListener('end',()=>{restUntil=performance.now()+1500})
+window.mapDrift=()=>drawMapCard.drift()
 window.viewDrift=()=>Math.hypot(orbit.target.x-base.position.x,orbit.target.y-base.position.y)
+window.viewBearing=()=>bearing
 // Top view, as in kiwi_web: a flat map that you can turn, pan and zoom. With Follow on, the duck's
 // front starts up, and 1.5 s after you let go the view glides back, keeping your angle and zoom.
 const topEye=new T.OrthographicCamera(-1,1,1,-1,.1,20)
@@ -420,7 +475,7 @@ el('top').onclick=()=>{
   el('top').title=el('top').ariaLabel=topView?'3D view':'Top view'
   if(!topView){if(following)follow(true);return}
   turned=0;held=null;restUntil=0
-  topEye.zoom=1;topEye.updateProjectionMatrix()
+  topEye.zoom=.65;topEye.updateProjectionMatrix()
   topOrbit.target.copy(base.position)
   aimTop(following?bearing:0)
 }
@@ -433,6 +488,54 @@ function lookDown(){
 }
 let canPush=false,tap=null
 const surface=renderer.domElement
+function rayAt(e){
+  const cast=new T.Raycaster()
+  cast.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},topView?topEye:eye)
+  return cast
+}
+// Drag the ball or the duck. These run first (capture) and stop the camera controls and the tap
+// from seeing it. A press on the duck that does not move is the push, as before.
+let grab=null
+// Where the ball is on screen, in CSS pixels.
+window.ballOnScreen=()=>{
+  if(!markers[0].visible)return null
+  const at=markers[0].position.clone().project(topView?topEye:eye)
+  return [(at.x+1)/2*innerWidth,(1-at.y)/2*innerHeight]
+}
+surface.addEventListener('pointerdown',e=>{
+  if(grab)return e.stopImmediatePropagation() // a second finger does not move the view
+  if(!canPush||!e.isPrimary||e.button!==0)return
+  const at=window.ballOnScreen()
+  // The ball is small on screen, so a finger gets 30 px around it.
+  const what=at&&Math.hypot(at[0]-e.clientX,at[1]-e.clientY)<=30?'ball':rayAt(e).intersectObjects(robotMeshes,false).length?'duck':''
+  if(!what)return
+  grab={what,id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};tap=null
+  surface.setPointerCapture(e.pointerId);e.stopImmediatePropagation()
+},true)
+surface.addEventListener('pointermove',e=>{
+  if(e.pointerId!==grab?.id)return
+  const height=grab.what==='ball'?.035:.2
+  const under=at=>rayAt(at).ray.intersectPlane(new T.Plane(new V(0,0,1),-height),new V())
+  const hit=under(e)
+  if(!hit)return
+  if(grab.what==='ball')return dragBall(hit)
+  if(!grab.moved){
+    if(Math.hypot(e.clientX-grab.x,e.clientY-grab.y)<=8)return
+    grab.moved=true
+    // Take hold where the press was, not where the pointer is by now.
+    const start=under({clientX:grab.x,clientY:grab.y})
+    if(start)dragDuck(start)
+  }
+  dragDuck(hit)
+},true)
+for(const end of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(end,e=>{
+  if(e.pointerId!==grab?.id)return
+  if(grab.what==='duck'){
+    if(grab.moved)dropDuck()
+    else if(end==='pointerup')window.simTap?.(null)
+  }
+  grab=null
+})
 surface.addEventListener('pointerdown',e=>{
   tap=e.isPrimary&&e.button===0?{x:e.clientX,y:e.clientY}:null
   homing=false // your drag wins over the swing
@@ -444,13 +547,9 @@ surface.addEventListener('pointercancel',()=>{tap=null})
 surface.addEventListener('pointerup',e=>{
   const click=tap;tap=null
   if(!click||!canPush||Math.hypot(e.clientX-click.x,e.clientY-click.y)>5)return
-  const cast=new T.Raycaster()
-  cast.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},topView?topEye:eye)
-  if(cast.intersectObjects(robotMeshes,false).length)window.simTap?.(null)
-  else{
-    const hit=cast.ray.intersectPlane(new T.Plane(new V(0,0,1),0),new V())
-    if(hit)window.simTap?.(hit)
-  }
+  const cast=rayAt(e)
+  const hit=cast.ray.intersectPlane(new T.Plane(new V(0,0,1),0),new V())
+  if(hit)window.simTap?.(hit)
 })
 window.resetChase=()=>{homePending=true;lastPosition=null}
 follow(true)

@@ -6,3 +6,4 @@ dist/
 .dev.vars*
 __pycache__/
 /map3d.png
+target/

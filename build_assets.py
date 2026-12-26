@@ -6,7 +6,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parent
 out = root / 'dist'
 out.mkdir(exist_ok=True)
-files = ['style.css', 'app.js', 'actions.js', 'emotions.js', 'scene.js', 'model.js', 'Anton.ttf',
+files = ['style.css', 'app.js', 'actions.js', 'emotions.js', 'brain-wasm.js', 'tags-wasm.js', 'brain.js', 'scene.js', 'model.js', 'Anton.ttf',
          'LICENSE', 'NOTICE', 'OFL.txt', 'README.md']
 files += [p.name for p in root.glob('*-LICENSE')]
 files += [str(p.relative_to(root)) for p in (root / 'assets').glob('*.svg')]

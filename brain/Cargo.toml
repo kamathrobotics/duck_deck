@@ -1,0 +1,29 @@
+# The robot's own code, compiled for the browser simulator. Nothing here decides anything:
+# src/lib.rs only carries values between JavaScript and the robot's modules.
+[package]
+name = "brain"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+duck-ipc-proto = { path = "../../../microduck/duck-ipc-proto" }
+kinematics = { path = "../../../microduck/kinematics" }
+maploc = { path = "../../../microduck/maploc" }
+odometry = { path = "../../../microduck/odometry" }
+sounds = { path = "../../../microduck/sounds" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+thiserror = "2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true
+
+[workspace]

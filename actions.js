@@ -5,7 +5,7 @@ const modeLabels={explore:'Explore',laser:'Laser',soccer:'Football'}
 const routes={explore:'robot.autonomous',laser:'robot.laserTrack',soccer:'robot.soccer'}
 let poweredOff=false // a shutdown was sent to this robot
 let askedSit=false // the user asked to sit; motors off also sits the duck, but needs no hint
-let seated=null,auto='',mapTime=0,actionWait=0,turnUntil=0,kickAfter=0
+let seated=null,auto='',mapTime=0,actionWait=0,kickAfter=0
 let gesture='',gestureStart=0
 function toggleLight(){
   if(demo)light=!light
@@ -71,6 +71,7 @@ function lookTap(e){
   const x=(e.clientX-box.x-box.width/2)/(w*scale),y=(e.clientY-box.y-box.height/2)/(h*scale)
   const turn=(from,by,limit)=>Math.max(-limit,Math.min(limit,from+by))
   cancelGesture()
+  window.aimAt?.(2*x*tall*w/h,2*y*tall)
   lookHead=[turn(gaze[0],Math.atan(2*y*tall),.55),turn(gaze[1],-Math.atan(2*x*tall*w/h),1.1)]
 }
 // Emotes: the robot's own emotions.
@@ -121,6 +122,8 @@ function idleAim(){
       return [0,0]
     }
   }
+  // The simulator's `robotd` looks around by itself, so leave its head alone.
+  if(demo)return [0,0]
   if(t>=glanceAt){glanceAt=t+2000+Math.random()*3000;idleTo=[any(.2),any(.6),0,any(.15)]}
   return idleHead=idleHead.map((v,i)=>v+(idleTo[i]-v)*.04)
 }
@@ -198,7 +201,7 @@ function liveMode(){
 function clearAuto(){
   cancelGesture()
   if(demo){
-    if(auto==='soccer')window.practice.action('removeBall')
+    window.autod.stop();pose([0,0])
     window.practice.mark(null)
   }else{
     for(const mode of Object.keys(routes))if(mode===auto||({explore:state.autonomous,laser:state.laser,soccer:state.soccer?.autonomous})[mode])rpc(routes[mode],{active:false})
@@ -207,22 +210,18 @@ function clearAuto(){
 }
 function resetActions(){
   askedSit=false
-  gesture='';idleEmote=false;wake();setLooking(false);seated=null;auto='';actionWait=turnUntil=kickAfter=mapTime=0
-  setMapping(false)
+  gesture='';idleEmote=false;wake();setLooking(false);seated=null;auto='';actionWait=kickAfter=mapTime=0
+  setMapping(true) // mapping starts on
   installSkills(demo?Object.keys({...skillLabels,...emotes}):[])
 }
 // The button records in the simulator. A robot records by itself (see README);
 // there is no request to start or stop it, so live mode only shows its grid.
-let mapping=false,shownBefore=null,mapOpened=false
-function setMapping(on){
-  // Mapping shows both maps. Afterwards the two boxes go back to how they were.
-  const boxes=[$('floorView'),$('solidView')]
-  if(on&&!mapping){shownBefore=boxes.map(b=>b.checked);for(const b of boxes)b.checked=true}
-  else if(!on&&mapping)boxes.forEach((b,i)=>b.checked=shownBefore[i])
-  // The map card opens itself the first time, and then stays as you leave it.
-  if(on&&!mapOpened){mapOpened=true;$('mapCard').open=true}
+let mapping=false,mapOpened=false
+function setMapping(on,asked){
+  // The map card opens itself the first time you switch mapping on, and then stays as you leave it.
+  if(asked&&on&&!mapOpened){mapOpened=true;$('mapCard').open=true}
   mapping=on;mapTime=0
-  window.practice.record(on)
+  window.autod.record(on)
   $('mapToggle').setAttribute('aria-pressed',String(on))
   if(on&&!demo)rpc('map.status')
 }
@@ -243,10 +242,9 @@ function bindActions(){
       if(name===auto||(!demo&&name===liveMode())){clearAuto();return}
       wake()
       if(!actionAllowed()||gesture||auto||(!demo&&liveMode()))return
-      auto=name;turnUntil=kickAfter=0
-      if(name==='explore'&&!mapping)setMapping(true)
+      auto=name;kickAfter=0
+      if(name==='explore'&&!mapping)setMapping(true,true)
       if(demo){
-        if(name==='soccer')window.practice.action('ball')
         if(name==='laser'){
           const {yaw}=state.odom
           window.practice.mark({x:.45*Math.cos(yaw+.5),y:.45*Math.sin(yaw+.5)})
@@ -254,7 +252,8 @@ function bindActions(){
       }else rpc(routes[name],name==='soccer'?{active:true,autonomous:true}:{active:true})
     }
   }
-  $('mapToggle').onclick=()=>setMapping(!mapping)
+  $('mapToggle').onclick=()=>setMapping(!mapping,true)
+  $('newMap').onclick=e=>{e.preventDefault();window.autod.forget();window.tagMap.forget();window.voxels.clear();window.floorOverlay.forget()}
 }
 window.simTap=point=>{
   if(!demo||!simReady)return
@@ -263,21 +262,16 @@ window.simTap=point=>{
   if(auto!=='explore')clearAuto()
   window.practice.action('push')
 }
-function autonomousInput(){
+function autonomousInput(mode=auto){
   const {position:[x,y],yaw}=state.odom
-  if(auto==='explore'){
-    const ranges=latest?.distance_mm||[]
-    const near=ranges.some((mm,i)=>i<48&&i%8>=1&&i%8<=6&&mm>0&&mm<370)
-    if(near)turnUntil=state.t+.55
-    return state.t<turnUntil?[0,0,1]:[.25,0,0]
-  }
-  const point=auto==='soccer'?state.ball:window.practice.target
+  const point=mode==='soccer'?state.ball:window.practice.target
   if(!point)return zero()
   const dx=point[0]-x,dy=point[1]-y,d=Math.hypot(dx,dy)
   const angle=Math.atan2(dy,dx)-yaw
   const error=Math.atan2(Math.sin(angle),Math.cos(angle))
-  if(auto==='soccer'&&d<.175&&Math.abs(error)<.55&&state.t>kickAfter){
+  if(mode==='soccer'&&d<.175&&Math.abs(error)<.55&&state.t>kickAfter){
     kickAfter=state.t+1.25
+    window.autod.kicked()
     window.practice.action(error>0?'kick_left':'kick_right')
     return zero()
   }
@@ -300,16 +294,24 @@ function updateActions(){
     b.disabled=!selected&&(!actionAllowed()||sitting||busy()||!!running)
   }
   $('mapToggle').disabled=demo?!simReady:!session?.ready
+  $('newMap').hidden=!demo
   if(mapping&&now()>mapTime){
     mapTime=now()+(demo?200:1500)
     if(demo){
-      if(simReady)drawMap(window.practice.mapGrid())
+      if(simReady)drawMap(window.autod.mapGrid())
     }else if(session?.ready&&![...session.pending.values()].some(p=>p.method==='map.grid')){
       rpc('map.status');rpc('map.grid',{res_m:.05})
     }
   }
 }
+// The 2D map shown is the browser's: its copy of the robot's map, the map it makes from the robot's
+// depth readings on top, and the tags' correction. Both sit on the position of the robot's mapper.
+// The simulator stands in for a missing robot.
 function drawMap(grid){
   if((!demo&&!session?.ready)||!mapping)return
-  window.floorOverlay.set(grid,state.odom)
+  // A real robot's blocks are already in its map's frame.
+  const fix=demo?window.tagMap.over(grid.frame):[0,0,0],p=grid.pose
+  const map=window.floorOverlay.keep(grid,p&&[p.x,p.y,p.yaw],fix,window.voxels.grid())
+  if(!demo&&map.pose)map.pose=window.voxels.where(state.odom),map.at=state.odom
+  window.floorOverlay.set(map,state.odom)
 }

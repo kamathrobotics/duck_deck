@@ -14,3 +14,18 @@ https://github.com/pollen-robotics/microduck_emotions. The keyframes are
 repacked.
 https://github.com/pollen-robotics/microduck
 See the accompanying license files and README.md for bundled components.
+
+brain-wasm.js is compiled from the autod, duck-control, kinematics, maploc, odometry, sounds and duck-ipc-proto
+source of https://github.com/pollen-robotics/microduck (Apache-2.0, see LICENSE).
+brain/build.rs makes one test-only reader in brain.rs public. Nothing else changes.
+
+physics.js also carries velstand.onnx, the walk policy from pollen-robotics/microduck-policies
+(set v11, commit df9dd1a8dc0d266234776c71637a34a3da255644), Apache-2.0.
+
+physics.js also carries pickup_detector.onnx from pollen-robotics/microduck (duck-control/models),
+Apache-2.0, and brain-wasm.js compiles its duck-control/src/pickup.rs.
+
+tags-wasm.js is compiled from kornia-apriltag (https://github.com/kornia/kornia-rs, Apache-2.0) and
+its dependencies. tags/build.sh builds a copy of it without its internal timer and with 64-bit tag
+codes; tags/atomic-wait replaces that crate's thread waiting, which a browser build does not have.
+The tag36h11 family is from the AprilTag project of the University of Michigan.

@@ -10,7 +10,7 @@
 <div id="panels">
 <aside>
 <details id="viewCard"><summary>View<span class="tools"><button id="follow" title="Follow the duck" aria-label="Follow the duck" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button><button id="top" title="Top view" aria-label="Top view"><svg class="icon flat" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17" text-anchor="middle">2D</text></svg><svg class="icon deep" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17" text-anchor="middle">3D</text></svg></button></span></summary>
-<div class="opts"><label><input id="cloud" type="checkbox" checked>ToF</label><label><input id="camView" type="checkbox">Camera</label><label><input id="floorView" type="checkbox">2D map</label><label><input id="rays" type="checkbox">Rays</label><label><input id="frustum" type="checkbox" disabled>Frustum</label><label><input id="solidView" type="checkbox">3D map</label></div>
+<div class="opts"><label><input id="cloud" type="checkbox" checked>ToF</label><label><input id="camView" type="checkbox">Camera</label><label><input id="floorView" type="checkbox" checked>2D map</label><label><input id="rays" type="checkbox">Rays</label><label><input id="frustum" type="checkbox" disabled>Frustum</label><label><input id="solidView" type="checkbox">3D map</label><label><input id="tagShow" type="checkbox" checked>Tags</label><label><input id="tagBoxes" type="checkbox" checked>Tag boxes</label><label><input id="tagRead" type="checkbox" checked>Read tags</label></div>
 </details>
 <details open id="actions"><summary>Actions</summary>
 <div class="grid"><div id="skills"></div>
@@ -25,14 +25,14 @@
 </aside>
 <!-- Camera card: the simulator draws into #arena, a real robot plays in #video. Tap the title to minimize it. -->
 <div id="cards">
-<details open id="pip"><summary>Camera<span class="tools"><button id="snap" title="Take a picture" aria-label="Take a picture"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button id="record" title="Record video" aria-label="Record video" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle class="ring" cx="12" cy="12" r="9"/><circle class="dot" cx="12" cy="12" r="4.5"/><rect class="square" x="8" y="8" width="8" height="8" rx="1"/></svg></button></span></summary>
+<details open id="pip"><summary>Camera<span class="tools"><button id="snap" title="Take a picture" aria-label="Take a picture"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button><button id="record" title="Record video" aria-label="Record video" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle class="ring" cx="12" cy="12" r="9"/><circle class="dot" cx="12" cy="12" r="4.5"/><rect class="square" x="8" y="8" width="8" height="8" rx="1"/></svg></button><button class="max" title="Make the card large" aria-label="Make the card large"><svg class="icon enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg><svg class="icon leave" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5v6h6M13 11l7-7M11 19v-6H5M11 13l-7 7"/></svg></button></span></summary>
 <div class="shot">
-<canvas hidden id="arena" width="640" height="420"></canvas>
-<video hidden id="video" autoplay muted playsinline></video>
+<canvas hidden id="arena" width="640" height="420"></canvas><b class="badge" id="tagBadge" hidden></b>
+<video hidden id="video" autoplay muted playsinline></video><i hidden id="aim"></i>
 <b class="badge">REC <span id="recTime">00:00</span></b><i id="flash"></i>
 </div>
 </details>
-<details id="mapCard"><summary>Map<span class="tools"><button id="savePly" title="Download the 3D map" aria-label="Download the 3D map" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></button><button id="savePng" title="Download the floor map (zip)" aria-label="Download the floor map (zip)" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button></span></summary>
+<details id="mapCard"><summary>Map<span class="tools"><button id="newMap" title="Forget the simulator's map and start a new one" aria-label="Forget the map and start a new one"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button><button id="savePly" title="Download the 3D map" aria-label="Download the 3D map" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg></button><button id="savePng" title="Download the floor map (zip)" aria-label="Download the floor map (zip)" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg></button><button class="max" disabled title="Make the card large" aria-label="Make the card large"><svg class="icon enter" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg><svg class="icon leave" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5v6h6M13 11l7-7M11 19v-6H5M11 13l-7 7"/></svg></button></span></summary>
 <div class="shot"><canvas id="map3d"></canvas><b class="badge" id="mapBadge">Mapping</b></div>
 </details>
 </div>
@@ -95,4 +95,4 @@
 </ul>
 </div>
 </dialog>
-<script src="physics.js"></script><script src="model.js"></script><script src="scene.js"></script><script src="emotions.js"></script><script src="actions.js"></script><script src="app.js"></script>
+<script src="physics.js"></script><script src="model.js"></script><script src="tags-wasm.js"></script><script src="scene.js"></script><script src="emotions.js"></script><script src="brain-wasm.js"></script><script src="brain.js"></script><script src="actions.js"></script><script src="app.js"></script>

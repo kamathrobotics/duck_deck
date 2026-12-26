@@ -1,0 +1,28 @@
+# AprilTag detection for the browser: kornia-apriltag compiled to WebAssembly.
+[package]
+name = "tags"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+kornia-apriltag = "0.2.0"
+kornia-image = "0.2.0"
+kornia-3d = "0.2.0"
+kornia-algebra = "0.2.0"
+getrandom = "0.3"
+
+[profile.release]
+opt-level = 3
+lto = true
+panic = "abort"
+strip = true
+
+[patch.crates-io]
+atomic-wait = { path = "atomic-wait" }
+kornia-apriltag = { path = "target/kornia-apriltag" } # made by build.sh
+
+[workspace]

@@ -31,6 +31,7 @@ obstacle(.3,.84,.42,.18,.22,orange)
 for(let i=-4;i<8;i++)for(const side of [-1,1])
   block(i*.1,.139*side,.001,.056,.012,.002,0xffcf5a)
 
+export {course}
 const cameraScene=new T.Scene()
 cameraScene.background=new T.Color(0x88c4ed)
 cameraScene.add(course,new T.HemisphereLight(0xfffaf0,0x98b2cd,2))
@@ -63,10 +64,32 @@ function launch(){
     const size=box.getSize(new T.Vector3()).multiplyScalar(.5).toArray().join(' ')
     return '<geom type="box" pos="'+center+'" size="'+size+'"/>'
   }).join('')
-  worker.postMessage({assets:physicsAssets,course,startEpoch:epoch})
+  const start=window.autod.start||[0,0,0]
+  worker.postMessage({assets:physicsAssets,robot:brainWasm,course,start,ballAt:ballSpot(start),startEpoch:epoch})
 }
+// One ball for the whole visit, at a random place the duck can walk to in a straight line.
+function ballSpot([x0,y0]){
+  for(;;){
+    const angle=Math.random()*2*Math.PI,r=.45+Math.random()*.5
+    const spot=new T.Vector3(x0+r*Math.cos(angle),y0+r*Math.sin(angle),.045),way=new T.Vector3()
+    if(Math.abs(spot.x)>1.53||Math.abs(spot.y)>1.13)continue
+    const from=new T.Vector3(x0,y0,.045)
+    if([...Array(20).keys()].every(i=>boxes.every(box=>box.distanceToPoint(way.copy(from).lerp(spot,(i+1)/20))>.1)))return spot.toArray()
+  }
+}
+// Carry the duck: `point` is under the pointer, relative to the duck as the view draws it. The
+// first call of a grab keeps where on the duck you took hold.
+let grip=null
+export function dragDuck(point){
+  const px=point.x+x,py=point.y+y
+  grip||={x:x-px,y:y-py}
+  const to=new T.Vector3(Math.max(-1.45,Math.min(1.45,px+grip.x)),Math.max(-1.05,Math.min(1.05,py+grip.y)),.12)
+  if(boxes.every(box=>box.distanceToPoint(to)>.1))worker?.postMessage({hold:[to.x,to.y]})
+}
+export function dropDuck(){grip=null;worker?.postMessage({drop:true})}
 export function restart(){
-  epoch++;sample=null;target=null;cells.fill('?')
+  window.autod?.save()
+  epoch++;sample=null;target=null
   if(worker){worker.terminate();worker=null}
   error=''
 }
@@ -102,17 +125,50 @@ export function sense(camera,tof,beams,canvas,lit){
     for(const box of boxes)if(ray.intersectBox(box,hit))range=Math.min(range,hit.distanceTo(ray.origin))
     if(ball.visible&&ray.intersectSphere(ballBounds,hit))range=Math.min(range,hit.distanceTo(ray.origin))
     const valid=range>0&&range<=4
-    if(recording&&valid&&!sample.safety.fallen)traceRange(range)
     status.push(valid?5:255)
-    distance_mm.push(valid?Math.round(range*1000):0)
+    // As the VL53L8CX reports it, and `maploc` reads it: along the sensor's axis, not the beam.
+    distance_mm.push(valid?Math.round(range*beam[0]*1000):0)
   }
   return {rows:8,cols:8,distance_mm,status}
+}
+
+// A still from the duck's camera as the real one delivers it, 1280×720 and 62° wide, in grey.
+export const PHOTO={width:1280,height:720}
+export const lensF=PHOTO.width/2/Math.tan(31*Math.PI/180)
+const still=new T.PerspectiveCamera(2*Math.atan(PHOTO.height/2/lensF)*180/Math.PI,PHOTO.width/PHOTO.height,.008,8)
+let film,colour
+export function photograph(camera){
+  if(!renderer)return null
+  if(!film){
+    film=new T.WebGLRenderTarget(PHOTO.width,PHOTO.height,{samples:4})
+    film.texture.colorSpace=T.SRGBColorSpace
+    colour=new Uint8Array(PHOTO.width*PHOTO.height*4)
+  }
+  camera.getWorldPosition(still.position).add(new T.Vector3(x,y,0))
+  camera.getWorldQuaternion(still.quaternion)
+  still.rotateX(Math.PI)
+  renderer.setRenderTarget(film)
+  renderer.render(cameraScene,still)
+  renderer.readRenderTargetPixels(film,0,0,PHOTO.width,PHOTO.height,colour)
+  renderer.setRenderTarget(null)
+  const grey=new Uint8Array(PHOTO.width*PHOTO.height)
+  for(let row=0;row<PHOTO.height;row++)for(let column=0;column<PHOTO.width;column++){
+    const at=4*((PHOTO.height-1-row)*PHOTO.width+column) // WebGL rows run bottom to top
+    grey[row*PHOTO.width+column]=(colour[at]*77+colour[at+1]*150+colour[at+2]*29)>>8
+  }
+  return grey
 }
 
 // The duck touches an obstacle when its trunk is this close to one.
 const trunk=new T.Vector3()
 export function bumped(){return !!sample&&boxes.some(b=>b.distanceToPoint(trunk.set(x,y,b.getCenter(trunk).z))<.1)}
 export function action(name){worker?.postMessage({action:name})}
+// Drag the ball: `point` is on the floor, relative to the duck as the view draws it. It stays
+// inside the walls, and does not go into a box or the duck, which the physics would throw it out of.
+export function dragBall(point){
+  const to=new T.Vector3(Math.max(-1.53,Math.min(1.53,point.x+x)),Math.max(-1.13,Math.min(1.13,point.y+y)),.035)
+  if(Math.hypot(to.x-x,to.y-y)>.1&&boxes.every(box=>box.distanceToPoint(to)>.036))worker?.postMessage({ball:[to.x,to.y]})
+}
 const ball=new T.Mesh(new T.SphereGeometry(.035,24,16),new T.MeshStandardMaterial({color:0xb536ff}))
 const spot=new T.Mesh(new T.SphereGeometry(.013),new T.MeshBasicMaterial({color:0xff162e}))
 const ballBounds=new T.Sphere(ball.position,.035)
@@ -128,25 +184,4 @@ function markersAtPose(){
     obj.position.fromArray(coords[i])
     markers[i].position.copy(obj.position).sub(new T.Vector3(x,y,0))
   }
-}
-
-// Sim-only occupancy grid. Project the same ToF rays the viewer displays.
-const width=96,height=76,res_m=.04,origin=[-1.92,-1.52]
-const cells=Array(width*height).fill('?'),point=new T.Vector3()
-function traceRange(range){
-  const steps=Math.ceil(2*range/res_m)
-  for(let i=0;i<=steps;i++){
-    ray.at(range*i/steps,point)
-    const col=Math.floor((point.x-origin[0])/res_m)
-    const row=Math.floor((point.y-origin[1])/res_m)
-    if(col<0||row<0||col>=width||row>=height)break
-    const index=row*width+col
-    if(i===steps&&point.z>.025)cells[index]='#'
-    else if(cells[index]==='?')cells[index]='.'
-  }
-}
-let recording=false
-export function record(on){recording=on}
-export function mapGrid(){
-  return {width,height,res_m,origin,cells:cells.join(''),pose:{x,y,yaw:sample?.odom.yaw||0}}
 }
