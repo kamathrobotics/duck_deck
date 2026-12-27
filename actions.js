@@ -253,7 +253,7 @@ function bindActions(){
     }
   }
   $('mapToggle').onclick=()=>setMapping(!mapping,true)
-  $('newMap').onclick=e=>{e.preventDefault();window.autod.forget();window.tagMap.forget();window.voxels.clear();window.floorOverlay.forget()}
+  $('newMap').onclick=e=>{e.preventDefault();window.autod.forget();window.tagMap.forget();window.voxels.clear();window.floorOverlay.forget();window.robotOverlay.forget();window.trail.clear()}
 }
 window.simTap=point=>{
   if(!demo||!simReady)return
@@ -314,4 +314,7 @@ function drawMap(grid){
   const map=window.floorOverlay.keep(grid,p&&[p.x,p.y,p.yaw],fix,window.voxels.grid())
   if(!demo&&map.pose)map.pose=window.voxels.where(state.odom),map.at=state.odom
   window.floorOverlay.set(map,state.odom)
+  // The duck map lies where the robot believes it is. In the simulator that is not quite where the duck is.
+  const f=demo&&grid.frame,own=f&&p&&{position:[f[0]+Math.cos(f[2])*p.x-Math.sin(f[2])*p.y,f[1]+Math.sin(f[2])*p.x+Math.cos(f[2])*p.y],yaw:f[2]+p.yaw}
+  window.robotOverlay.set(own?{...grid,at:own}:grid,state.odom)
 }

@@ -302,7 +302,7 @@ function receive(s,msg){
     const what={'robot.move':'Drive','robot.head':'Head','robot.pose':'Body','robot.do':'Action','robot.enable':'Policy','robot.init':'Motors','robot.rest':'Motors off','robot.shutdown':'Power off','robot.autonomous':'Explore','robot.laserTrack':'Laser track','robot.soccer':'Football','tof.stream':'Depth sensor','robot.volume':'Volume','robot.setVolume':'Volume'}[name]||(name.startsWith('map.')?'Map':'Request')
     const why=what+' refused · '+(error?.message||result?.reason||'No reason given')
     if(Object.values(routes).includes(name)){auto='';show('note',why)}
-    else if(name.startsWith('map.')){window.floorOverlay.clear();window.voxels.noMapService()}
+    else if(name.startsWith('map.')){window.floorOverlay.clear();window.robotOverlay.clear();window.voxels.noMapService()}
     else if(name==='robot.move'||name==='robot.head'||name==='robot.pose')stop(why)
     else show('note',why)
     return

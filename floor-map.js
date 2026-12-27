@@ -64,11 +64,11 @@ function keptMap(){
 }
 
 // Grid row zero is the lowest map Y. DataTexture starts at the lower left.
-export function floorMap(scene){
+export function floorMap(scene,{z=.006,order=-4,occupied=[255,132,52,245],free=[43,185,186,115]}={}){
   const material=new T.MeshBasicMaterial({transparent:true,depthWrite:false,fog:false})
   const plane=new T.Mesh(new T.PlaneGeometry(1,1),material)
   plane.visible=false
-  plane.renderOrder=-4
+  plane.renderOrder=order
   scene.add(plane)
   let center=null,last=null,shown=false
   const copy=keptMap()
@@ -80,7 +80,7 @@ export function floorMap(scene){
   }
   function position(odom){
     plane.visible=!!(shown&&center&&odom?.position)
-    if(plane.visible)plane.position.set(center.x-odom.position[0],center.y-odom.position[1],.006)
+    if(plane.visible)plane.position.set(center.x-odom.position[0],center.y-odom.position[1],z)
   }
   function set(grid,odom){
     const {width:w,height:h,cells,res_m,origin,pose}=grid
@@ -110,7 +110,7 @@ export function floorMap(scene){
       material.needsUpdate=true
     }
     const pixels=material.map.image.data
-    const free=[43,185,186,115],occupied=[255,132,52,245],unknown=[0,0,0,0]
+    const unknown=[0,0,0,0]
     for(let i=0;i<cells.length;i++)pixels.set(cells[i]==='#'?occupied:cells[i]==='.'?free:unknown,i*4)
     material.map.needsUpdate=true
     position(odom)

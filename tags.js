@@ -5,24 +5,18 @@ import {course,surroundings,photograph,lensF,PHOTO} from './simulation.js'
 
 export const SIZE=.05 // edge of the black border, metres
 // Tag 0 is kept for a docking station. On the walls facing in, on the boxes, then on the floor.
-// Each page load turns and tips them at random: the browser learns where a tag is from what it sees.
-const any=(a,b)=>a+(b-a)*Math.random()
-// Rolled in its plane (half of them by quarter turns), half of them also tipped off their surface.
-// A tipped floor tag stands at 37° or more: `read` takes a flatter one for a tag lying on the floor.
-// ponytail: looks only, the duck walks through a tipped floor tag; give it a wedge if that matters.
+// Moved and turned a little, to look put up by hand. The seed is fixed, so every load has the same places;
+// the browser still learns where a tag is from what it sees.
+let seed=2026
+const rnd=()=>(seed=seed*48271%2147483647)/2147483647
+const any=(a,b)=>a+(b-a)*rnd()
+// Flat on its surface, rolled about the surface normal: half of them by quarter turns.
 function scatter(tag,i){
-  const floor=tag.normal.z===1,box=i>=12&&!floor,base=tag.normal.clone(),right=tag.up.clone().cross(base)
+  const floor=tag.normal.z===1,box=i>=12&&!floor,normal=tag.normal.clone(),right=tag.up.clone().cross(normal)
   // Slid along the wall or the floor; a box face has no room for it.
   const at=box?tag.at.clone():tag.at.clone().addScaledVector(right,any(-.1,.1)).addScaledVector(tag.up,floor?any(-.1,.1):any(-.03,.03))
-  const roll=Math.random()<.5?Math.PI/2*Math.floor(any(0,4)):any(0,2*Math.PI)
-  const up=tag.up.clone().applyAxisAngle(base,roll),normal=base.clone()
-  const tip=Math.random()<.5?0:floor?any(.65,1):any(.25,.6)
-  // A floor tag leans toward the middle of the room: one that leans at a box cannot be seen.
-  const lean=Math.atan2(-at.y,-at.x)+any(-.5,.5)
-  const axis=floor?base.clone().cross(new T.Vector3(Math.cos(lean),Math.sin(lean),0)):right.clone().applyAxisAngle(base,any(0,2*Math.PI))
-  up.applyAxisAngle(axis,tip);normal.applyAxisAngle(axis,tip)
-  at.addScaledVector(base,SIZE*1.25/Math.SQRT2*Math.sin(tip)) // its low corner stays clear
-  return {at,up,normal,floor}
+  const roll=rnd()<.5?Math.PI/2*Math.floor(any(0,4)):any(0,2*Math.PI)
+  return {at,up:tag.up.clone().applyAxisAngle(normal,roll),normal,floor}
 }
 const upright=(x,y,z,nx,ny)=>({at:new T.Vector3(x,y,z),up:new T.Vector3(0,0,1),normal:new T.Vector3(nx,ny,0)})
 export const layout=[
@@ -58,6 +52,8 @@ WebAssembly.instantiate(Uint8Array.from(atob(tagsWasm),c=>c.charCodeAt(0))).then
     mesh.position.copy(tag.at)
     mesh.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(tag.right,tag.up,tag.normal))
     const twin=mesh.clone()
+    // See-through in the 3D view only: the duck's camera must read a solid tag.
+    twin.material=mesh.material.clone();twin.material.transparent=true;twin.material.opacity=.5;twin.material.depthWrite=false
     course.add(mesh);surroundings.add(twin);printed.push(mesh,twin)
   }
   draw()
@@ -171,10 +167,10 @@ export function atStart(){fix=[0,0,0];trusted=true;before=null}
 let seen=[],took=0
 // Four times a simulated second, unless the view swings: a fast swing blurs a real picture.
 export function look(state,camera,heading){
-  // The View card's switches: the markers in the room, their squares, and reading them.
+  // The View card's Tags switch: the markers in the room, their squares, and reading them.
   for(const mesh of printed)mesh.visible=ticked('tagShow')
-  outlines.visible=ticked('tagBoxes')
-  if(!ticked('tagRead')&&seen.length){seen=[];draw();document.getElementById('tagBadge').hidden=true}
+  outlines.visible=ticked('tagShow')
+  if(!ticked('tagShow')&&seen.length){seen=[];draw();document.getElementById('tagBadge').hidden=true}
   const odom=window.autod.pose
   if(!odom||state.t===undefined)return
   // The first picture of the arena starts the map where the duck is.
@@ -191,7 +187,7 @@ export function look(state,camera,heading){
   // the duck little: the next tags put that right.
   const moved=!!(state.safety?.picked_up||state.safety?.fallen)
   if(state.safety?.picked_up)trusted=!Object.keys(known).length
-  if(!still||moved||!ticked('tagRead'))return
+  if(!still||moved||!ticked('tagShow'))return
   const start=performance.now()
   seen=read(camera,heading,odom)
   took=performance.now()-start
@@ -203,7 +199,7 @@ export function look(state,camera,heading){
 }
 window.tagMap={
   // Whether there are tags to hold a map in place with.
-  get used(){return ticked('tagShow')&&ticked('tagRead')&&Object.keys(known).length>0},
+  get used(){return ticked('tagShow')&&Object.keys(known).length>0},
   // Odometry → the browser's maps. Null while the place is in doubt.
   get fix(){return trusted?fix||[0,0,0]:null},
   // The same for a robot map that sits at `frame` in the frame the tags correct.

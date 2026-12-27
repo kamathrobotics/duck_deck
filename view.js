@@ -34,6 +34,67 @@ surroundings.traverse(o=>{
   o.renderOrder=-2
 })
 window.floorOverlay=floorMap(scene)
+// The robot firmware's own map, as it is: its walls only, in yellow over the browser's map.
+window.robotOverlay=floorMap(scene,{z:.008,order:-3,occupied:[255,222,70,235],free:[0,0,0,0]})
+// Where each map believes the duck has been, shown with that map: orange for the 2D map (the
+// browser's, with the tags' correction), yellow for the duck map (the robot firmware's, without it).
+// The two lie on top of each other until the tags correct: `order` says which is drawn over, so they
+// do not flicker.
+function path(color,order,name,side){
+  const max=4000,at=new Float32Array(max*6),geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.BufferAttribute(at,3));geometry.setDrawRange(0,0)
+  const line=new T.LineSegments(geometry,new T.LineBasicMaterial({color,fog:false,transparent:true,depthWrite:false}))
+  line.renderOrder=order
+  line.frustumCulled=false;line.visible=false;scene.add(line)
+  // The robot's pose at the trail's end: an arrow head that points the way it faces.
+  const head=new T.Shape([[.04,0],[-.015,.018],[-.005,0],[-.015,-.018]].map(([x,y])=>new T.Vector2(x,y)))
+  const arrow=new T.Mesh(new T.ShapeGeometry(head),new T.MeshBasicMaterial({color,fog:false,side:T.DoubleSide,transparent:true,depthWrite:false}))
+  arrow.renderOrder=order+1
+  arrow.visible=false;line.add(arrow)
+  // The name of its map, the size of a tag's label. `side` 1 puts it left of the arrow and 0 right,
+  // so the two stay readable when the arrows are on top of each other.
+  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=64
+  const pen=canvas.getContext('2d')
+  pen.fillStyle='#000c';pen.fillRect(0,0,128,64)
+  pen.fillStyle='#'+new T.Color(color).getHexString();pen.font='600 40px ui-monospace,monospace';pen.textAlign='center';pen.textBaseline='middle';pen.fillText(name,64,34)
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+  const label=new T.Sprite(new T.SpriteMaterial({map,fog:false,transparent:true}))
+  label.scale.set(.07,.035,1);label.center.set(side?2.2:-1.2,.5);label.position.z=.03;arrow.add(label)
+  // The walk sways the duck from side to side, so the line follows a smoothed point, and one last
+  // segment joins it to the arrow.
+  let last=null,raw=null,smooth=null
+  // Only the last 30 seconds show: `times` has one entry for each line in the buffer, oldest first.
+  const times=[]
+  const erase=now=>{
+    let old=0
+    while(old<times.length&&(now-times[old]>30000||times.length-old>=max-1))old++
+    if(old)times.splice(0,old),at.copyWithin(0,old*6),geometry.attributes.position.needsUpdate=true
+  }
+  const segment=(a,b)=>{
+    at.set([a[0],a[1],.012,b[0],b[1],.012],times.length*6)
+    geometry.attributes.position.needsUpdate=true
+  }
+  return {line,arrow,get length(){return times.length},
+    add(p,yaw,now=performance.now()){
+      erase(now)
+      arrow.visible=!!p
+      if(!p){raw=null;geometry.setDrawRange(0,times.length*2);return}
+      arrow.position.set(p[0],p[1],.014);arrow.rotation.z=yaw||0
+      const step=raw?Math.hypot(p[0]-raw[0],p[1]-raw[1]):Infinity
+      raw=[p[0],p[1]]
+      // A longer step is a reset or a correction, not a walk.
+      if(step>=.2)last=smooth=raw
+      else{
+        const k=Math.min(1,step/.08)
+        smooth=[smooth[0]+(p[0]-smooth[0])*k,smooth[1]+(p[1]-smooth[1])*k]
+        if(Math.hypot(smooth[0]-last[0],smooth[1]-last[1])>=.02)segment(last,smooth),times.push(now),last=smooth
+      }
+      segment(last,raw)
+      geometry.setDrawRange(0,(times.length+1)*2)
+    },
+    clear(){times.length=0;raw=null;geometry.setDrawRange(0,0)}}
+}
+window.trail={browser:path(0xff8434,1,'2D',1),duck:path(0xffde46,3,'DUCK',0),clear(){this.browser.clear();this.duck.clear()}}
 window.voxels=voxelMap(scene)
 const drawMapCard=mapView(document.getElementById('map3d'),window.voxels,window.floorOverlay)
 function save(name,url){Object.assign(document.createElement('a'),{href:url,download:name}).click()}
@@ -103,14 +164,16 @@ build(tree,base)
 const turbo=[0x30123b,0x4686fa,0x1ae4b6,0xa2fc3c,0xfaba39,0xe4460a,0x7a0403].map(c=>new T.Color(c))
 function byDistance(m){
   const x=Math.max(0,Math.min(1,(m-.1)/3.9))*(turbo.length-1),i=Math.min(turbo.length-2,Math.floor(x))
-  return turbo[i].clone().lerp(turbo[i+1],x-i)
+  // The hue of the turbo scale at full strength: its own dark ends do not show on the dark room.
+  const hue=turbo[i].clone().lerp(turbo[i+1],x-i).getHSL({},T.SRGBColorSpace).h
+  return new T.Color().setHSL(hue,1,.6,T.SRGBColorSpace)
 }
 const tof=group(base),cam=group(base)
 const sensor=group(tof)
 // The real sensor sits about 3° below where the head's kinematics say, and `maploc` allows for it.
 const mount=3*Math.PI/180
-const dots=new T.InstancedMesh(new T.SphereGeometry(.005,12,8),new T.MeshBasicMaterial({fog:false}),64)
-dots.frustumCulled=false
+const dots=new T.InstancedMesh(new T.SphereGeometry(.008,12,8),new T.MeshBasicMaterial({fog:false,toneMapped:false,transparent:true}),64)
+dots.frustumCulled=false;dots.renderOrder=1
 sensor.add(dots)
 function lines(parent,count,color,opacity){
   const g=new T.BufferGeometry()
@@ -201,7 +264,7 @@ function buildMap(s,frame,directions,demo){
   const on=el('mapToggle').getAttribute('aria-pressed')==='true'
   // Another source has other maps. A simulator reset puts the duck back at the middle and starts its
   // odometry again: what is mapped stays.
-  if(window.voxels.use(demo?'sim':el('host').value))window.floorOverlay.forget(),tags.forget()
+  if(window.voxels.use(demo?'sim':el('host').value))window.floorOverlay.forget(),window.robotOverlay.forget(),window.trail.clear(),tags.forget()
   if(demo&&s.resets!==life)life=s.resets,tags.atStart()
   const place=demo?tags.placer(heading):null
   window.voxels.show(s.odom,el('solidView').checked)
@@ -320,6 +383,16 @@ function update(s,model,frame,demo){
   scene.fog.density=.095*Math.min(1,3/eye.position.distanceTo(orbit.target))
   surroundings.visible=demo&&!!s.joints
   window.floorOverlay.show(el('floorView').checked,s.odom)
+  window.robotOverlay.show(el('robotView').checked,s.odom)
+  // A real robot has one belief: its own odometry, which the browser's map uses too.
+  const at=s.odom?.position,pose=at&&(demo?window.autod.pose:[...at,s.odom.yaw]),fix=demo?window.tagMap.fix:[0,0,0]
+  const seen=pose&&fix&&[fix[0]+Math.cos(fix[2])*pose[0]-Math.sin(fix[2])*pose[1],fix[1]+Math.sin(fix[2])*pose[0]+Math.cos(fix[2])*pose[1]]
+  window.trail.browser.add(seen,seen&&fix[2]+pose[2])
+  window.trail.duck.add(pose,pose?.[2])
+  for(const [{line},map] of [[window.trail.browser,'floorView'],[window.trail.duck,'robotView']]){
+    line.visible=!!(el('trailView').checked&&el(map).checked&&at)
+    if(at)line.position.set(-at[0],-at[1],0)
+  }
   base.visible=!!s.joints?.length
   if(!base.visible)return window.voxels.show(s.odom,false)
   base.position.z=demo?s.odom.position[2]:(model?.trunk_height_m||tree.pose[0][2])

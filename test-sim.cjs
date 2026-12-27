@@ -560,14 +560,34 @@ const path=require('node:path')
     assert(kept===1&&takeover===0&&restart===0,'Old 3D blocks kept in a new map, or lost in the same one')
     // The tags are read, and the View card's switches turn that off and take them out of the room.
     await h.waitForFunction(()=>tagMap.used,null,{timeout:60000})
-    // Tipped and turned at random on each load: every tag must still be read, and put in its place.
+    // Moved and turned, the same way on each load: every tag must be read, and put in its place.
     const read=await h.evaluate(()=>[...Array(26)].map((_,i)=>tagMap.check(i+1,state.odom.position)))
     assert.deepEqual(read.flatMap((off,i)=>off===null||off>.015?[[i+1,off]]:[]),[],'tags not read')
     const tick=(id,on)=>h.evaluate(([id,on])=>{document.getElementById(id).checked=on},[id,on])
-    await tick('tagRead',false);await h.waitForFunction(()=>!tagMap.used&&!tagMap.report().seen.length)
-    await tick('tagRead',true);await tick('tagShow',false);await h.waitForTimeout(1500)
+    await tick('tagShow',false);await h.waitForTimeout(1500)
     assert.deepEqual(await h.evaluate(()=>[tagMap.used,tagMap.report().seen.length]),[false,0])
     await tick('tagShow',true)
+    // Nine View switches, three in a row. The robot's own map and the duck's trail are drawn on demand.
+    assert.equal(await h.locator('#viewCard .opts input').count(),9)
+    await tick('robotView',true);await tick('trailView',true)
+    await h.waitForFunction(()=>robotOverlay.plane.visible&&trail.browser.line.visible&&trail.duck.line.visible)
+    // Each trail shows with its own map only.
+    await tick('floorView',false);await h.waitForFunction(()=>!trail.browser.line.visible&&trail.duck.line.visible)
+    await tick('floorView',true);await tick('robotView',false);await h.waitForFunction(()=>trail.browser.line.visible&&!trail.duck.line.visible)
+    await tick('robotView',true)
+    assert.deepEqual(await h.evaluate(()=>{
+      const walk=p=>trail.duck.add(p)
+      trail.duck.clear();[[0,0],[.05,0],[.06,0],[1,0],[1.05,0]].forEach(walk)
+      return trail.duck.length
+    }),2,'Trail: a short step adds a line, a tiny one or a jump does not')
+    assert.equal(await h.evaluate(()=>{trail.duck.add([1.1,0],0,performance.now()+31000);return trail.duck.length}),1,'Trail: lines older than 30 seconds are erased')
+    // The arrows are the two beliefs of the robot's pose: the firmware's, and that with the tags' correction.
+    await h.waitForFunction(()=>{
+      const [x,y,yaw]=autod.pose,[fx,fy,turn]=tagMap.fix
+      const at=(a,px,py,face)=>a.visible&&Math.hypot(a.position.x-px,a.position.y-py)<.03&&Math.abs(a.rotation.z-face)<.1
+      return at(trail.duck.arrow,x,y,yaw)&&at(trail.browser.arrow,fx+Math.cos(turn)*x-Math.sin(turn)*y,fy+Math.sin(turn)*x+Math.cos(turn)*y,turn+yaw)
+    })
+    await tick('robotView',false);await tick('trailView',false)
     // A reload maps the room afresh: nothing of the map or the tags is left.
     await h.waitForFunction(()=>autod.stops>0,null,{timeout:30000})
     await h.reload();await h.waitForFunction(()=>simReady&&autod.odom,null,{timeout:15000})
