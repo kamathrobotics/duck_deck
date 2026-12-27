@@ -2,6 +2,8 @@
 
 [Kamath Robotics](https://kamathrobotics.com) · Microduck simulation and teleoperation for Steam Deck
 
+[Steam artwork and website logos](artwork/README.md)
+
 ![Duck Deck dashboard](dashboard.png)
 
 ## Cloudflare Workers Static Assets
