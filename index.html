@@ -38,9 +38,9 @@
 </div>
 </div>
 <div id="row"><div id="driveMode" aria-label="Drive mode, select with the D-pad or arrow keys"><span data-pad="14">← Drive</span><span data-pad="12">↑ Head</span><span data-pad="13">↓ Body</span><span data-pad="15">→ Head + Drive</span></div><div id="switches"><span id="swPolicy">Policy</span><span id="swMotors">Motors</span><span id="swPower">Power</span></div></div>
-<footer><button id="arm">Arm drive</button><div id="guide"><span id="controls">Head + Drive</span><br><span id="hint"></span><span id="note">Loading…</span></div>
-<select id="speed" aria-label="Drive speed"><option value=".25">25%</option><option value=".5">50%</option><option value="1">100%</option></select>
-<div id="vitals" aria-label="Power and health"><span id="health"><span id="healthy"></span> · <span id="safety"></span></span><i>·</i><div id="temps"><span>Board <span id="cpuTemp"></span>°C</span><i>·</i><span>Motor <span id="motorTemp"></span>°C</span></div></div><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a>
+<footer><button id="arm" hidden>Arm drive</button><div id="guide"><span id="controls"></span><br><span id="hint"></span><span id="note">Loading…</span></div>
+<select id="speed" hidden aria-label="Drive speed"><option value=".25">25%</option><option value=".5">50%</option><option value="1">100%</option></select>
+<div id="vitals" hidden aria-label="Power and health"><span id="health"><span id="healthy"></span> · <span id="safety"></span></span><i>·</i><div id="temps"><span>Board <span id="cpuTemp"></span>°C</span><i>·</i><span>Motor <span id="motorTemp"></span>°C</span></div></div><a class="brand" href="https://kamathrobotics.com" target="_blank" rel="noopener"><img src="assets/kamath_robotics_logo_dark.svg" alt="Kamath Robotics"></a>
 </footer>
 <dialog id="tester" aria-labelledby="testTitle">
 <div class="row"><summary id="testTitle">Controls</summary><button id="unbind">Reset all</button><form method="dialog"><button>Done</button></form></div>

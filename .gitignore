@@ -5,5 +5,8 @@ dist/
 .env*
 .dev.vars*
 __pycache__/
-/map3d.png
+# screenshots from test-sim.cjs
+/top.png
+/chase.png
+/camera3d.png
 target/

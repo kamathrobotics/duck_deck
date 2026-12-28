@@ -4,7 +4,11 @@
 
 [Steam artwork and website logos](artwork/README.md)
 
-![Duck Deck dashboard](dashboard.png)
+![Duck Deck in simulation: the duck explores while the 3D map builds, with the Camera and Map cards](dashboard.png)
+
+| Two maps and their trails, top view | Controls |
+| --- | --- |
+| ![The browser's 2D map with the robot's own map in yellow and both trails](maps.png) | ![The Controls dialog with every key](controls.png) |
 
 ## Cloudflare Workers Static Assets
 
@@ -14,9 +18,9 @@ Live drive works from the hosted page too: allow the browser’s local network p
 
 ## Desktop
 
-Copy this directory to the Deck. In Desktop Mode open index.html in Chrome or Chromium and use F11 for fullscreen. No build, server or internet required. Duck Deck starts in offline MuJoCo SIM mode. Wait for the duck to appear. Follow starts on. W/A/S/D work as the left stick and I/J/K/L as the right stick, in the selected D-pad mode. Arrow keys are the D-pad. On a standard controller use the left stick for walking and steering. The right stick looks up/down and left/right. Release to return to neutral. Policy off stops the simulated duck. Reload the page to reset the simulation. Simulation requires no arming. Reload the page to leave a robot session and return to the simulation. Losing a real connection leaves drive disarmed and offline.
+Open https://duckdeck.kamathrobotics.com, or copy this directory to the Deck. In Desktop Mode open index.html in Chrome or Chromium and use F11 for fullscreen. The copy needs no build, server or internet. Duck Deck starts in offline MuJoCo SIM mode. Wait for the duck to appear. Follow starts on. W/A/S/D work as the left stick and I/J/K/L as the right stick, in the selected D-pad mode. Arrow keys are the D-pad. On a standard controller use the left stick for walking and steering. The right stick looks up/down and left/right. Release to return to neutral. Policy off stops the simulated duck. Reload the page to reset the simulation. Simulation requires no arming. Reload the page to leave a robot session and return to the simulation. Losing a real connection leaves drive disarmed and offline.
 
-The simulation uses the [Pollen Robotics Microduck simulator](https://huggingface.co/spaces/pollen-robotics/microduck-simulator) stand-up, sit/stand, ground pick, left and right kick, and forward roll ONNX policies, the robot's own `velstand` walk policy from [microduck-policies](https://huggingface.co/pollen-robotics/microduck-policies) v11 (Apache-2.0), 14-actuator collision model and nine collision meshes. MuJoCo 3.11.0 advances four 5 ms steps per 50 Hz policy inference in a local worker. Wall-clock speed depends on the device. Command limits are the robot pad defaults: 0.4 m/s forward, 0.3 m/s reverse, 0.3 m/s sideways and 1 rad/s turning. The simulator's walking policy is older than the robot's, so it moves less than these values, and strafing and turning on the spot are weak. These are policy inputs. Actual motion depends on balance and contacts. Falls trigger a recovery attempt and a reset if it fails.
+The simulation uses the [Pollen Robotics Microduck simulator](https://huggingface.co/spaces/pollen-robotics/microduck-simulator) stand-up, sit/stand, ground pick, left and right kick, and forward roll ONNX policies, the robot's own `velstand` walk policy from [microduck-policies](https://huggingface.co/pollen-robotics/microduck-policies) v11 (Apache-2.0), 14-actuator collision model and nine collision meshes. MuJoCo 3.11.0 advances four 5 ms steps per 50 Hz policy inference in a local worker. Wall-clock speed depends on the device. Command limits are the robot pad defaults: 0.4 m/s forward, 0.3 m/s reverse, 0.3 m/s sideways and 1 rad/s turning. These are policy inputs. Actual motion depends on balance and contacts. Falls trigger a recovery attempt and a reset if it fails.
 
 Duck Deck keeps its own practice course, sensor views and controls. The camera has a 62° vertical field of view. The 64 ToF beams intersect the floor and obstacle boxes. The IMU and pose follow physics. Battery and temperatures are examples. Obstacles are translucent in the 3D view. 
 
@@ -63,15 +67,17 @@ The controller rumbles for a fall (one long pulse), a collision (one short pulse
 
 Open Controls, move a stick, and release all controls before tapping Done. On a Chrome Flatpak that cannot discover a pad, give Chrome read-only udev access with `flatpak override --user --filesystem=/run/udev:ro com.google.Chrome`, then fully exit and reopen Chrome. Use a Steam Input gamepad layout with your preferred trackpad and rear mouse bindings.
 
-The mapping follows the [Microduck robot pad](https://github.com/pollen-robotics/microduck/blob/main/docs/robot/cheatsheet.md#gamepad-configd). Start, Select and Home are not mapped yet.
+The mapping follows the [Microduck robot pad](https://github.com/pollen-robotics/microduck/blob/main/docs/robot/cheatsheet.md#gamepad-configd). Start and Select also answer to R5 and L5. Home has no mapping.
 
 | Standard gamepad | Duck Deck |
 | --- | --- |
 | A / B | Sit or stand / ground pick |
-| X / Y | Unbound / excited |
+| X / Y | Flashlight / excited |
 | L1 / R1 | Yes / no |
 | L2 / R2 | Beak opening with wheee / beak opening with chirp, in proportion to trigger travel |
 | L3 / R3 | Kick left / kick right |
+| Start | Tap for Policy, hold 1.5 s for Home pose |
+| Select | Hold 2 s for Motors, 5 s for Power off |
 | D-pad up / down | Head mode / body mode |
 | D-pad left / right | Drive mode / Head + Drive mode (default) |
 
@@ -85,9 +91,9 @@ Sticks follow the selected D-pad mode. Releasing them commands zero. Four boxes 
 
 ## Live drive
 
-Use Steam Input's Gamepad layout for the browser and press a button to check that the header says Gamepad. If the desktop layout only emulates a keyboard and mouse, map a button to Shift, the left stick to W/A/S/D, the right stick to I/J/K/L and a button to P. Arm with the touchscreen or mouse, then use the gamepad sticks or the keys to drive and aim the head. There is no hold-to-drive key. I/K pitch and J/L yaw are limited to 0.55 and 1.1 radians respectively. The Actions panel lists the skills returned by robot.skills. Release to zero the command. Disarm or Policy off disarms and requests robot.stop. This is a software stop, not a power cutoff.
+Use Steam Input's Gamepad layout for the browser and press a button; Controls then opens on **Game Controller**. If the desktop layout only emulates a keyboard and mouse, map the left stick to W/A/S/D, the right stick to I/J/K/L and a button to P. Arm with the touchscreen or mouse, then use the gamepad sticks or the keys to drive and aim the head. There is no hold-to-drive key. I/K pitch and J/L yaw are limited to 0.55 and 1.1 radians respectively. The Actions panel lists the skills returned by robot.skills. Release to zero the command. Disarm or Policy off disarms and requests robot.stop. This is a software stop, not a power cutoff.
 
-On a trusted LAN enter the duck's hostname or IPv4 address. Allow local network access if prompted. Connect uses mediad signalling on ws port 8443, WebRTC video and the JSON-RPC data channel. Check live telemetry, clear the area and start at 25%. Enable robot requests robot.enable on after confirmation and may cause movement. Arm drive is a separate local gate. The dashboard disarms on focus loss, stale state, unhealthy status, safety flags or charge at or below 15%. Keep the robot within sight. Camera and depth are informational and do not prevent collisions.
+On a trusted LAN enter the duck's hostname or IPv4 address. Allow local network access if prompted. Connect uses mediad signalling on ws port 8443, WebRTC video and the JSON-RPC data channel. Check live telemetry, clear the area and start at 25%. Policy (Start or P) requests robot.enable after confirmation and may cause movement. Arm drive is a separate local gate. The dashboard disarms on focus loss, stale state, unhealthy status, safety flags or charge at or below 15%. Keep the robot within sight. Camera and depth are informational and do not prevent collisions.
 
 Battery percent is estimated charge, not capacity retention.
 
@@ -97,7 +103,7 @@ A reported fall disarms live drive. The robot runs its own recovery sequence ind
 
 ## 3D view
 
-On a narrow screen (under 560 px) the cards form one scrolling column at the left, over the view (tap a title to close a card and see more of the duck), and the top and bottom bars wrap. Use a WebGL 2 browser. Drag or use one finger to orbit. Follow starts on: the duck stays in the centre at any angle and zoom, and the view turns with the duck. It never changes your zoom. Right-drag, Shift-drag or use two fingers to move the view away from the duck; 1.5 s after you let go it glides back, keeping your angle and zoom. Tap Follow to switch it off; the view then stays where you put it. Switching it on again brings the view back and swings it behind the duck. Top view shows a flat 2D map with the duck's front up. Drag to turn it, right-drag or two-finger drag to pan, and scroll or pinch to zoom. With Follow on, the view glides back to the duck 1.5 s after you let go and keeps your angle and zoom. Follow and Top view are icons on the **View** card's title line, and they work when the card is minimized. The elevated 3D framing leaves room above the robot for Duck Deck’s video. Collapse panels by tapping their titles. The camera is a card at the top right: tap its title to minimize it. The **View** card starts minimized. In it, **ToF points** and **ToF rays** toggle the depth layers, **Camera** shows the camera picture 60 cm in front of the duck's head, **Frustum** draws lines from the camera to that picture, and **Floor map** and **3D map** show the two maps. ToF points starts on, the rest off. ToF rays needs ToF points, and Frustum needs Camera. Mapping switches both maps on, and switching it off puts the two boxes back as they were. The **Map** card takes the same mouse and touch controls. The corner icon on the **Camera** and **Map** title lines makes that card fill the space between the top and bottom bars; press it again, or Esc, to make it small.
+On a narrow screen (under 560 px) the cards form one scrolling column at the left, over the view (tap a title to close a card and see more of the duck), and the top and bottom bars wrap. Use a WebGL 2 browser. Drag or use one finger to orbit. Follow starts on: the duck stays in the centre at any angle and zoom, and the view turns with the duck. It never changes your zoom. Right-drag, Shift-drag or use two fingers to move the view away from the duck; 1.5 s after you let go it glides back, keeping your angle and zoom. Tap Follow to switch it off; the view then stays where you put it. Switching it on again brings the view back and swings it behind the duck. Top view shows a flat 2D map with the duck's front up. Drag to turn it, right-drag or two-finger drag to pan, and scroll or pinch to zoom. With Follow on, the view glides back to the duck 1.5 s after you let go and keeps your angle and zoom. Follow and Top view are icons on the **View** card's title line, and they work when the card is minimized. The elevated 3D framing leaves room above the robot for Duck Deck’s video. Collapse panels by tapping their titles. The camera is a card at the top right: tap its title to minimize it. The **View** card starts minimized. In it, **ToF** and **Rays** toggle the depth layers, **Camera** shows the camera picture 60 cm in front of the duck's head, **Frustum** draws lines from the camera to that picture, and **2D map** and **3D map** show the two maps. **ToF**, **2D map** and **Tags** start on, the rest off. Rays needs ToF, and Frustum needs Camera. Mapping switches both maps on, and switching it off puts the two switches back as they were. The **Map** card takes the same mouse and touch controls. The corner icon on the **Camera** and **Map** title lines makes that card fill the space between the top and bottom bars; press it again, or Esc, to make it small.
 
 Live mode uses robot.model beam directions, robot.state sensor frames and tof.frame slant ranges. Only status 5 or 9 with positive distance produces a point. The latest samples are combined without hardware synchronization. Fast head motion can cause offsets. The camera picture-in-picture does not provide calibrated pixel-to-depth registration.
 
@@ -109,11 +115,13 @@ Pollen Robotics Microduck meshes from microduck_rl revision badc4e7, src/mjlab_m
 
 To regenerate the bundles from this directory with the sibling microduck_rl checkout, run `npm install --no-save three@0.187.0 esbuild @mujoco/mujoco@3.11.0 onnxruntime-web@1.27.0` and `PATH="$PWD/node_modules/.bin:$PATH" sh build.sh`. Running the dashboard needs neither npm nor Python.
 
-## Joint & IMU frames
-
 ## Physics sources
 
 The offline physics.js bundle includes MuJoCo (MUJOCO-LICENSE), Microsoft ONNX Runtime Web 1.27.0 (ORT-LICENSE), and Pollen Robotics model and policy assets from Space revision a0d6bdcb515a73dbcae72ef6b5d281f18cf5da7d (POLLEN-LICENSE). The walk policy is `velstand.onnx` from pollen-robotics/microduck-policies at commit df9dd1a8dc0d266234776c71637a34a3da255644 (Apache-2.0). Hardware mesh terms above apply. The model was stripped of visual-only geometry and extended with the practice floor and box colliders. Rebuilding with bundle-physics.py fetches these assets from Hugging Face. The bundled copy runs without a server or network connection.
+
+## Test
+
+`node test-sim.cjs` runs the simulator and mock controller checks. It needs `playwright-core` and Chrome.
 
 ## License
 
