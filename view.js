@@ -635,6 +635,8 @@ function resize(){
 }
 resize();addEventListener('resize',resize)
 renderer.setAnimationLoop(()=>{
+  // Until the first state places the camera, it sits inside the duck's head.
+  if(!homed)return
   if(topView)topOrbit.update();else orbit.update()
   chase()
   if(topView)lookDown()
