@@ -7,6 +7,8 @@ copies from https://github.com/kamathrobotics/sandbox/tree/main/assets.
 Pollen Robotics Microduck meshes, including the indexed conversion in
 model.js, retain Creative Commons Attribution-NonCommercial-ShareAlike
 terms. Source and changes are described in README.md.
+The Duck Deck icon (assets/duck-deck-icon.svg and artwork/steam/icon.png) is a
+render of these meshes and has the same terms.
 https://github.com/pollen-robotics/microduck_rl/tree/badc4e7
 The emotions in emotions.js and assets/emotions come from the Microduck
 robot software (Apache-2.0), which takes them from
