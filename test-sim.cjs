@@ -31,8 +31,10 @@ const path=require('node:path')
     await p.waitForTimeout(600);await key('t','walk')
     await p.waitForFunction(()=>!document.getElementById('hint').textContent)
     await p.waitForTimeout(600);await key('u','kick_left');await p.waitForFunction(()=>state.policy==='walk')
-    // The head's LEDs follow health, battery (78% is three greens) and the camera.
-    await p.waitForFunction(()=>leds.join()==='green,green,green,green,green,red')
+    // The head's LEDs follow health and battery (78% is three greens). The camera's is on only while recording.
+    await p.waitForFunction(()=>leds.join()==='green,green,green,green,green,')
+    await p.click('#record');await p.waitForFunction(()=>leds[5]==='red')
+    await p.click('#record');await p.waitForFunction(()=>leds[5]==='')
     await p.keyboard.down('1');await p.waitForFunction(()=>mouth===1);await p.keyboard.up('1');await p.waitForFunction(()=>!mouth)
     await p.keyboard.press('ArrowDown');await p.keyboard.down('s')
     await p.waitForFunction(()=>bodyPose[0]<0&&command.every(v=>!v));await p.keyboard.up('s')

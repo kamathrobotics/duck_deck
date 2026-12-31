@@ -191,7 +191,7 @@ function showLeds(){
   // In the order of view.js: status, network, battery bottom to top, camera.
   leds=[status,demo||live?'green':'',
     ['','red blink','red','green','green','green'][gauge],gauge>3?'green':'',gauge>4?'green':'',
-    (demo?simReady:live&&$('video').readyState>=2)?'red':'']
+    (demo?$('record').getAttribute('aria-pressed')==='true':live&&$('video').readyState>=2)?'red':'']
   window.setLeds?.(leds)
 }
 // Policy, motors and power as lamps. What to press or how long to hold goes in the bottom bar.
