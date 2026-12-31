@@ -115,7 +115,7 @@ The scene is centered on the trunk, with the grid scrolling from odometry, using
 
 Pollen Robotics Microduck meshes from microduck_rl revision 5cb94acc, src/mjlab_microduck/robot/microduck/robot_walk.xml and assets. Model data repacked as indexed triangles with quantized positions in model.js. The 3D assets and their conversion retain Creative Commons Attribution-NonCommercial-ShareAlike terms per the source README. Three.js 0.187.0 and OrbitControls are bundled in scene.js under THREE-LICENSE.
 
-To regenerate the bundles from this directory with the sibling microduck_rl checkout, run `npm install --no-save three@0.187.0 esbuild @mujoco/mujoco@3.11.0 onnxruntime-web@1.27.0` and `PATH="$PWD/node_modules/.bin:$PATH" sh build.sh`. Running the dashboard needs neither npm nor Python.
+To regenerate the bundles from this directory, first fetch the two Pollen Robotics submodules, [microduck](https://github.com/pollen-robotics/microduck) and [microduck_rl](https://github.com/pollen-robotics/microduck_rl), with `git submodule update --init`. Then run `npm install --no-save three@0.187.0 esbuild @mujoco/mujoco@3.11.0 onnxruntime-web@1.27.0` and `PATH="$PWD/node_modules/.bin:$PATH" sh build.sh`. Running the dashboard needs neither npm nor Python.
 
 ## Physics sources
 
@@ -131,7 +131,7 @@ Original Duck Deck code uses [Apache 2.0](LICENSE). See [NOTICE](NOTICE) for att
 
 ## The robot's code in the browser
 
-`brain-wasm.js` holds the brain, the mapper, the leg odometry, the policy observation builder and the safety layer (fall verdict and command deadman). The policies and the MuJoCo body stay in JavaScript. It is built from [pollen-robotics/microduck](https://github.com/pollen-robotics/microduck) (Apache-2.0). Rebuild it after the robot source changes. It needs that repository at `../../microduck`, Rust 1.94 and the `wasm32-unknown-unknown` target.
+`brain-wasm.js` holds the brain, the mapper, the leg odometry, the policy observation builder and the safety layer (fall verdict and command deadman). The policies and the MuJoCo body stay in JavaScript. It is built from [pollen-robotics/microduck](https://github.com/pollen-robotics/microduck) (Apache-2.0). Rebuild it after the robot source changes. It is built from the commit that the `upstream/microduck` submodule pins (to move to newer firmware, run `git submodule update --remote upstream/microduck` first). It needs that submodule, Rust 1.94 and the `wasm32-unknown-unknown` target.
 
 ```sh
 ./brain/build.sh

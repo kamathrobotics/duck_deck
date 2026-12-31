@@ -1,10 +1,10 @@
 //! `Brain::state` exists only for the robot's tests. Copy brain.rs with that one reader always on,
 //! so the simulator can say what the duck is doing. Nothing else changes.
 fn main() {
-    let source = "../../../microduck/autod/src/brain.rs";
+    let source = "../upstream/microduck/autod/src/brain.rs";
     println!("cargo:rerun-if-changed={source}");
     let gate = "#[cfg(test)]\n    pub fn state(";
-    let code = std::fs::read_to_string(source).expect("the robot source beside this repo");
+    let code = std::fs::read_to_string(source).expect("the robot source in upstream/ (git submodule update --init)");
     assert!(code.contains(gate), "Brain::state changed in brain.rs");
     let code = code.replace(gate, "pub fn state(").replace("//!", "//");
     let out = std::env::var("OUT_DIR").unwrap();
@@ -12,9 +12,9 @@ fn main() {
 
     // pickup.rs without its `Detector`, which runs the network through a native library: the
     // simulator runs that in the browser.
-    let source = "../../../microduck/duck-control/src/pickup.rs";
+    let source = "../upstream/microduck/duck-control/src/pickup.rs";
     println!("cargo:rerun-if-changed={source}");
-    let code = std::fs::read_to_string(source).expect("the robot source beside this repo");
+    let code = std::fs::read_to_string(source).expect("the robot source in upstream/ (git submodule update --init)");
     let from = code.find("/// The classifier and the window it reads.").expect("Detector moved");
     let to = code.find("/// When a probability becomes a decision.").expect("Thresholds moved");
     let code: String = [&code[..from], &code[to..]]
@@ -27,9 +27,9 @@ fn main() {
 
     // `robotd`'s look-around, on a clock the browser can give it (`Instant::now` cannot run here),
     // with its tuning and defaults from `robotd-params`.
-    let source = "../../../microduck/robotd/src/idle_head.rs";
+    let source = "../upstream/microduck/robotd/src/idle_head.rs";
     println!("cargo:rerun-if-changed={source}");
-    let code = std::fs::read_to_string(source).expect("the robot source beside this repo");
+    let code = std::fs::read_to_string(source).expect("the robot source in upstream/ (git submodule update --init)");
     let code = &code[..code.find("#[cfg(test)]").expect("tests moved")];
     let code = code
         .replace("use std::time::{Duration, Instant};", "use std::time::Duration;\nuse crate::glance::Instant;")
@@ -37,9 +37,9 @@ fn main() {
         .replace("//!", "//");
     std::fs::write(format!("{out}/idle_head.rs"), code).unwrap();
 
-    let source = "../../../microduck/robotd-params/src/lib.rs";
+    let source = "../upstream/microduck/robotd-params/src/lib.rs";
     println!("cargo:rerun-if-changed={source}");
-    let code = std::fs::read_to_string(source).expect("the robot source beside this repo");
+    let code = std::fs::read_to_string(source).expect("the robot source in upstream/ (git submodule update --init)");
     let item = |start: &str| {
         let from = code.find(start).expect("IdleParams moved");
         &code[from..from + code[from..].find("\n}\n").expect("its end") + 3]

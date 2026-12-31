@@ -1,0 +1,6 @@
+[submodule "upstream/microduck"]
+	path = upstream/microduck
+	url = https://github.com/pollen-robotics/microduck
+[submodule "upstream/microduck_rl"]
+	path = upstream/microduck_rl
+	url = https://github.com/pollen-robotics/microduck_rl

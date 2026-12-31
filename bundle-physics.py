@@ -34,7 +34,7 @@ else:
         walk=enc((Path(os.environ['SIM_CACHE'])/'velstand.onnx').read_bytes() if 'SIM_CACHE' in os.environ else urlopen(
             'https://huggingface.co/pollen-robotics/microduck-policies/resolve/df9dd1a8dc0d266234776c71637a34a3da255644/velstand.onnx').read()),stand=enc(asset('policies/BEST_alpha_stand.onnx')))
     # The robot's pick-up detector, from the robot's repository (Apache-2.0).
-    assets['pickup']=enc(subprocess.check_output(['git','-C','../../microduck','show','main:duck-control/models/pickup_detector.onnx']))
+    assets['pickup']=enc(subprocess.check_output(['git','-C','upstream/microduck','show','HEAD:duck-control/models/pickup_detector.onnx']))
     for name,file in dict(sit='BEST_alpha_sitstand',ground_pick='alpha_ground_pick',kick_left='ball_kick_left',kick_right='ball_kick_right',roulade='roulade').items():
         assets[name]=enc(asset('policies/'+file+'.onnx'))
 worker=subprocess.check_output([npm/'.bin/esbuild','physics-worker.js','--bundle','--format=iife','--define:import.meta.url=self.location.href','--minify','--external:node:*','--external:module','--alias:onnxruntime-web/dist/ort.wasm.bundle.min.mjs='+str(npm/'onnxruntime-web/dist/ort.wasm.bundle.min.mjs')],text=True)

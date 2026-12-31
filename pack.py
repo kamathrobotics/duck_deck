@@ -3,7 +3,7 @@ import base64, json, struct, subprocess, xml.etree.ElementTree as ET
 from pathlib import Path
 # The export from the final production CAD, read from git so that the checkout does not matter.
 def source(path):
-    return subprocess.check_output(['git','-C','../../microduck_rl','show','5cb94acc:src/mjlab_microduck/robot/microduck/'+path])
+    return subprocess.check_output(['git','-C','upstream/microduck_rl','show','5cb94acc:src/mjlab_microduck/robot/microduck/'+path])
 root=ET.fromstring(source('robot_walk.xml'))
 def nums(s): return list(map(float,s.split()))
 def pose(n):return [nums(n.get('pos','0 0 0')),nums(n.get('quat','1 0 0 0'))]
@@ -34,7 +34,7 @@ Path('model.js').write_text('const duckModel='+json.dumps([tree,meshes],separato
 print(len(meshes),'meshes')
 
 # The daemon's alpha model includes the mouth hinge and both IMU mounts.
-alpha=ET.parse('../../microduck/kinematics/assets/alpha/robot_walk.xml')
+alpha=ET.parse('upstream/microduck/kinematics/assets/alpha/robot_walk.xml')
 def frame_tree(n):
     j=n.find('joint')
     if j is not None:

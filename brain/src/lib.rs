@@ -9,22 +9,22 @@ mod held;
 mod pickup {
     include!(concat!(env!("OUT_DIR"), "/pickup.rs"));
 }
-#[path = "../../../../microduck/duck-control/src/imu.rs"]
+#[path = "../../upstream/microduck/duck-control/src/imu.rs"]
 mod imu;
-#[path = "../../../../microduck/duck-control/src/io.rs"]
+#[path = "../../upstream/microduck/duck-control/src/io.rs"]
 mod io;
-#[path = "../../../../microduck/duck-control/src/model.rs"]
+#[path = "../../upstream/microduck/duck-control/src/model.rs"]
 mod model;
-#[path = "../../../../microduck/duck-control/src/obs.rs"]
+#[path = "../../upstream/microduck/duck-control/src/obs.rs"]
 mod obs;
-#[path = "../../../../microduck/duck-control/src/safety.rs"]
+#[path = "../../upstream/microduck/duck-control/src/safety.rs"]
 mod safety;
 mod brain {
     include!(concat!(env!("OUT_DIR"), "/brain.rs"));
 }
-#[path = "../../../../microduck/autod/src/map.rs"]
+#[path = "../../upstream/microduck/autod/src/map.rs"]
 mod map;
-#[path = "../../../../microduck/autod/src/obstacle.rs"]
+#[path = "../../upstream/microduck/autod/src/obstacle.rs"]
 mod obstacle;
 
 use std::cell::RefCell;

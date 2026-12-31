@@ -10,11 +10,11 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-duck-ipc-proto = { path = "../../../microduck/duck-ipc-proto" }
-kinematics = { path = "../../../microduck/kinematics" }
-maploc = { path = "../../../microduck/maploc" }
-odometry = { path = "../../../microduck/odometry" }
-sounds = { path = "../../../microduck/sounds" }
+duck-ipc-proto = { path = "../upstream/microduck/duck-ipc-proto" }
+kinematics = { path = "../upstream/microduck/kinematics" }
+maploc = { path = "../upstream/microduck/maploc" }
+odometry = { path = "../upstream/microduck/odometry" }
+sounds = { path = "../upstream/microduck/sounds" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = "0.1"
