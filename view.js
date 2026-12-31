@@ -125,13 +125,15 @@ function group(parent){
 function place(o,[p,[w,x,y,z]]){
   o.position.fromArray(p);o.quaternion.set(x,y,z,w).normalize()
 }
-// The mouth hinge in the head frame: the axis of the head's side bearing, along Y.
-const jaw=new T.Group(),hinge=[.0032,0,-.018]
-jaw.position.fromArray(hinge)
 const base=group(scene), joints={},sites={},geos={}
 const [tree,data]=duckModel
 function bytes(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer}
 const robotMeshes=[]
+let flashLens=null
+// The colours of the real head. The CAD export's own colours differ.
+const cream=[.945,.922,.867],grey=[.651,.651,.659],orange=[.933,.416,.11],yellow=[1,.745,.118]
+const paint={top_head_shell:cream,face_part:grey,eye:[.969,.659,.106],bottom_head_shell:orange,jaw:orange,
+  jaw_soft:yellow,soft_mouth_top:yellow,flash_lens:[.91,.933,.949]}
 function build(n,parent){
   const body=group(parent)
   if(parent!==base)place(body,n.pose)
@@ -147,19 +149,52 @@ function build(n,parent){
       // The helper merges points on a 0.01 grid, so work in millimetres.
       geos[name]=toCreasedNormals(g.scale(1000,1000,1000),35*Math.PI/180).scale(.001,.001,.001)
     }
-    // Pollen's model has a lavender mouth lining; the real one is yellow like the soles.
-    const lining=name==='jaw_soft'||name==='soft_mouth_top'
-    const color=new T.Color(...(lining?[.957,.686,.137]:rgb)).convertSRGBToLinear()
+    const color=new T.Color(...(paint[name]||rgb)).convertSRGBToLinear()
     const mesh=new T.Mesh(geos[name],new T.MeshStandardMaterial({color,roughness:.58,metalness:.09}))
     robotMeshes.push(mesh)
+    if(name==='flash_lens')flashLens=mesh.material
     place(mesh,p);pivot.add(mesh)
-    if(name==='jaw'||name==='jaw_soft'){
-      mesh.position.sub(jaw.position);jaw.add(mesh);pivot.add(jaw)
-    }
   }
   n.children.forEach(child=>build(child,pivot))
 }
 build(tree,base)
+// The LEDs, in the head's frame. The five side ones are the shell's own holes: the battery gauge is
+// the column of three on the duck's left, status and network the two on its right. Which of those two
+// is on top, and the camera LED's place beside the flash lens, are estimates.
+const glow=document.createElement('canvas');glow.width=glow.height=64
+{const pen=glow.getContext('2d'),fade=pen.createRadialGradient(32,32,0,32,32,32)
+fade.addColorStop(0,'#fff');fade.addColorStop(.3,'#fff6');fade.addColorStop(1,'#fff0')
+pen.fillStyle=fade;pen.fillRect(0,0,64,64)}
+const halo=new T.CanvasTexture(glow),ledColors={green:0x35e07c,red:0xff3b4e},ledOff=0x2a2d32
+const leds=[[-.0441,-.0057,-.0661],[-.0448,-.0007,-.0661],
+  [.0448,-.0007,-.0659],[.0443,-.0048,-.0659],[.0436,-.0088,-.0659],
+  [-.018,-.0286,-.0722]].map(at=>{
+  const dot=new T.Mesh(new T.SphereGeometry(.0013,12,8),new T.MeshBasicMaterial({color:ledOff,toneMapped:false}))
+  const shine=new T.Sprite(new T.SpriteMaterial({map:halo,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+  dot.position.fromArray(at);shine.scale.setScalar(.011);shine.visible=false
+  dot.add(shine);sites.head_camera.parent.add(dot)
+  return {dot,shine,look:''}
+})
+window.setLeds=looks=>looks.forEach((look,i)=>leds[i].look=look)
+// The kernel's blink: half a second on, half a second off.
+function lightLeds(){
+  const phase=performance.now()%1000<500
+  for(const {dot,shine,look} of leds){
+    const [color,blink]=look.split(' '),on=!!color&&(!blink||phase)
+    dot.material.color.setHex(on?ledColors[color]:ledOff)
+    shine.material.color.setHex(on?ledColors[color]:ledOff);shine.visible=on
+  }
+}
+// Dark covers over the two windows of the face: the ToF sensor's slot and the camera's glass.
+const cover=new T.MeshStandardMaterial({color:0x07080a,roughness:.12,metalness:.35,side:T.DoubleSide})
+for(const [site,width,height] of [['tof',.015,.0078],['head_camera',.013,.013]]){
+  const half=height/2,end=width/2-half,shape=new T.Shape()
+  shape.absarc(end,0,half,-Math.PI/2,Math.PI/2);shape.absarc(-end,0,half,Math.PI/2,Math.PI*1.5)
+  const glass=new T.Mesh(new T.ShapeGeometry(shape,24),cover),at=sites[site]
+  // Just in front of the sensor, which looks along the head's -Z.
+  glass.position.copy(at.position).add(new T.Vector3(0,0,site==='tof'?-.0001:-.0088))
+  at.parent.add(glass)
+}
 // Turbo from 0.1 to 4 m, styled as in kiwi_web.
 const turbo=[0x30123b,0x4686fa,0x1ae4b6,0xa2fc3c,0xfaba39,0xe4460a,0x7a0403].map(c=>new T.Color(c))
 function byDistance(m){
@@ -393,6 +428,7 @@ function update(s,model,frame,demo){
     line.visible=!!(el('trailView').checked&&el(map).checked&&at)
     if(at)line.position.set(-at[0],-at[1],0)
   }
+  flashLens?.emissive.set((demo?s.lamp:s.flashlight)?0xfff6dd:0)
   base.visible=!!s.joints?.length
   if(!base.visible)return window.voxels.show(s.odom,false)
   base.position.z=demo?s.odom.position[2]:(model?.trunk_height_m||tree.pose[0][2])
@@ -404,7 +440,6 @@ function update(s,model,frame,demo){
   if(!s.imu?.quat)base.rotation.set(0,0,heading)
   syncPosition(x,y)
   const names=model?.joint_names||defaults
-  jaw.rotation.y=s.joints[names.indexOf('mouth')]||0
   for(const [name,pivot] of Object.entries(joints))pivot.rotation.z=s.joints[names.indexOf(name)]||0
   sensor.rotation.y=demo?mount:0
   if(demo){
@@ -640,6 +675,7 @@ renderer.setAnimationLoop(()=>{
   if(topView)topOrbit.update();else orbit.update()
   chase()
   if(topView)lookDown()
+  lightLeds()
   renderer.render(scene,topView?topEye:eye)
 })
 window.updateScene=update

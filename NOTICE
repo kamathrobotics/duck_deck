@@ -10,7 +10,7 @@ terms. Source and changes are described in README.md.
 The Duck Deck icon (assets/duck-deck-icon.svg and artwork/steam/icon.png) is a
 sticker drawing made from these meshes, at the final production CAD export
 (microduck_rl 5cb94acc), and has the same terms.
-https://github.com/pollen-robotics/microduck_rl/tree/badc4e7
+https://github.com/pollen-robotics/microduck_rl/tree/5cb94acc
 The emotions in emotions.js and assets/emotions come from the Microduck
 robot software (Apache-2.0), which takes them from
 https://github.com/pollen-robotics/microduck_emotions. The keyframes are

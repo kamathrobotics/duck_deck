@@ -31,6 +31,8 @@ const path=require('node:path')
     await p.waitForTimeout(600);await key('t','walk')
     await p.waitForFunction(()=>!document.getElementById('hint').textContent)
     await p.waitForTimeout(600);await key('u','kick_left');await p.waitForFunction(()=>state.policy==='walk')
+    // The head's LEDs follow health, battery (78% is three greens) and the camera.
+    await p.waitForFunction(()=>leds.join()==='green,green,green,green,green,red')
     await p.keyboard.down('1');await p.waitForFunction(()=>mouth===1);await p.keyboard.up('1');await p.waitForFunction(()=>!mouth)
     await p.keyboard.press('ArrowDown');await p.keyboard.down('s')
     await p.waitForFunction(()=>bodyPose[0]<0&&command.every(v=>!v));await p.keyboard.up('s')
@@ -476,6 +478,14 @@ const path=require('node:path')
       session.pending.set(99,{method:'robot.skills'})
       receive(session,{id:99,result:{built_in:['sit_toggle'],skills:[{name:'kick_left'}]}})
     })
+    // A real robot's LEDs follow its replies. No video yet, so the camera LED is off.
+    await p.evaluate(()=>{
+      health={healthy:false,degraded:true,battery:{percent:12}}
+      session.pending.set(98,{method:'robot.mode'});receive(session,{id:98,result:{mode:'walk',flashlight:true}})
+      receive(session,{method:'robot.state',params:{safety:{}}})
+    })
+    await p.waitForFunction(()=>leds.join()==='red blink,green,red,,,'&&state.flashlight)
+    await p.evaluate(()=>{health={healthy:true}})
     await p.click('#arm')
     await p.waitForFunction(()=>!controller.blocked(pad()))
     await tapButton(0)

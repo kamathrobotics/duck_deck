@@ -1,15 +1,17 @@
 """Bundle Pollen's MJCF visuals as indexed triangle buffers for offline use."""
-import base64, json, struct, xml.etree.ElementTree as ET
+import base64, json, struct, subprocess, xml.etree.ElementTree as ET
 from pathlib import Path
-src=Path('../../microduck_rl/src/mjlab_microduck/robot/microduck')
-root=ET.parse(src/'robot_walk.xml')
+# The export from the final production CAD, read from git so that the checkout does not matter.
+def source(path):
+    return subprocess.check_output(['git','-C','../../microduck_rl','show','5cb94acc:src/mjlab_microduck/robot/microduck/'+path])
+root=ET.fromstring(source('robot_walk.xml'))
 def nums(s): return list(map(float,s.split()))
 def pose(n):return [nums(n.get('pos','0 0 0')),nums(n.get('quat','1 0 0 0'))]
 colors={m.get('name'):nums(m.get('rgba'))[:3] for m in root.findall('.//material')}
 meshes={}
 def pack(name):
     if name in meshes:return
-    data=(src/'assets'/(name+'.stl')).read_bytes()
+    data=source('assets/'+name+'.stl')
     points={}
     indices=bytearray()
     for tri in struct.iter_unpack('<12x9f2x',data[84:]):

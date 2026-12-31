@@ -174,6 +174,26 @@ function pollHolds(down,blocked){
     if(left<=0){holds[i]=Infinity;runPower(i===9?'home':'off')}
   }
 }
+// The LEDs on the duck's head, by the robot's own rules (architecture.md §3.2, robotd/src/leds.rs). The robot does
+// not report them, so they follow from what it does report. Bluetooth and SSH blue are not known.
+let robotLamp=false // the flashlight, as `robot.mode` last answered
+let leds=[]
+let gauge=0 // 0 unknown, 1 critical, 2 low, then 3 to 5 for one to three greens
+const gaugeOf=percent=>1+[5,15,40,70].filter(above=>percent>above).length
+function showLeds(){
+  const live=!!session?.ready&&now()-lastState<850
+  const percent=health.battery?.percent
+  // 3% of hysteresis on each step, as the robot has.
+  if(percent===undefined)gauge=0
+  else if(gauge<gaugeOf(percent-3)||gauge>gaugeOf(percent+3))gauge=gaugeOf(percent)
+  const status=demo&&!simReady?'green blink'
+    :health.healthy?'green':health.degraded?'red blink':health.healthy===false?'red':''
+  // In the order of view.js: status, network, battery bottom to top, camera.
+  leds=[status,demo||live?'green':'',
+    ['','red blink','red','green','green','green'][gauge],gauge>3?'green':'',gauge>4?'green':'',
+    (demo?simReady:live&&$('video').readyState>=2)?'red':'']
+  window.setLeds?.(leds)
+}
 // Policy, motors and power as lamps. What to press or how long to hold goes in the bottom bar.
 const dpadKeys={12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight'}
 function showStatus(){
@@ -187,6 +207,7 @@ function showStatus(){
     el.setAttribute('aria-label',el.title)
   }
   const motors=known?motorsOn():null
+  showLeds()
   lamp('swPolicy','Policy',known?policyOn():null)
   lamp('swMotors','Motors',motors)
   lamp('swPower','Power',demo||session?.ready?true:poweredOff?false:null)
@@ -273,7 +294,7 @@ function reset(reason,preview=false){
   command=zero()
   if(demo)show('note','Loading…')
   
-  state={};health={};model=latest=null;rotate({})
+  state={};health={};model=latest=null;robotLamp=false;rotate({})
   lastDepth=lastState=lastHealth=-Infinity
   $('video').srcObject=null
   show('status',demo?'':'OFFLINE')
@@ -288,6 +309,7 @@ function receive(s,msg){
   const {method,params,id,result,error}=msg
   if(method==='robot.state'){
     state=params;lastState=now()
+    state.flashlight=robotLamp
     if(armed&&state.safety?.fallen)stop('Disarmed · Robot fell')
     return
   }
@@ -320,6 +342,7 @@ function receive(s,msg){
   if(name==='robot.policies')seated=result.sitting??null
   if(name==='robot.model')model=result
   if(name==='robot.health'){health=result;lastHealth=now()}
+  if(name==='robot.mode')robotLamp=!!result.flashlight
   if(name==='tof.stream'&&result.unavailable)show('note',result.unavailable)
   if(name==='media.video')rotate(result)
   if(name==='robot.volume'||name==='robot.setVolume'){
@@ -651,7 +674,7 @@ function loseInput(event){
 }
 for(const event of ['blur','pagehide','gamepaddisconnected'])addEventListener(event,loseInput)
 document.onvisibilitychange=()=>{if(document.hidden)loseInput()}
-setInterval(()=>{if(session?.ready){rpc('robot.health');rpc('robot.policies')}},2000)
+setInterval(()=>{if(session?.ready){rpc('robot.health');rpc('robot.mode');rpc('robot.policies')}},2000)
 // Rumble once when a warning starts. The pulses tell the warnings apart: [count, milliseconds].
 const pulses={fall:[1,500],collision:[1,150],battery:[2,250],link:[3,150]}
 const warned={},buzzed={}
