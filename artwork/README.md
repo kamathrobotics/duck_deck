@@ -1,6 +1,6 @@
 # Duck Deck artwork
 
-The D5 Neon Corners design uses Anton lettering, a dark grid and cyan corners. The [website wordmark](../assets/duck-deck-logo.svg) uses outlined lettering. See [Anton’s license](../OFL.txt). The [favicon](../assets/duck-deck-icon.svg) and the Steam icon show the Microduck’s head, rendered from the simulator’s meshes (CC BY-NC-SA, see [NOTICE](../NOTICE)).
+The D5 Neon Corners design uses Anton lettering, a dark grid and cyan corners. The [website wordmark](../assets/duck-deck-logo.svg) uses outlined lettering. See [Anton’s license](../OFL.txt). The [favicon](../assets/duck-deck-icon.svg) and the Steam icon show the Microduck’s head, drawn as a sticker from the robot’s meshes (CC BY-NC-SA, see [NOTICE](../NOTICE)).
 
 | Steam surface | PNG | Source |
 | --- | --- | --- |
