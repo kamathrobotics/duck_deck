@@ -130,17 +130,17 @@ const [tree,data]=duckModel
 function bytes(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer}
 const robotMeshes=[]
 let flashLens=null
-// The colours of the real head. The CAD export's own colours differ.
-const cream=[.945,.922,.867],grey=[.651,.651,.659],orange=[.933,.416,.11],yellow=[1,.745,.118]
-const paint={top_head_shell:cream,face_part:grey,eye:[.969,.659,.106],bottom_head_shell:orange,jaw:orange,
-  jaw_soft:yellow,soft_mouth_top:yellow,flash_lens:[.91,.933,.949]}
+// The colours of Pollen's Cream duck, from the part table of their simulator (Hugging Face Space
+// pollen-robotics/microduck-simulator). The CAD export's own colours differ.
+const cream=[.949,.937,.910],face=[.608,.596,.573],orange=[1,.478,.184],amber=[1,.710,.180],yellow=[1,.824,.247],black=[.114,.114,.122],grey=[.545,.545,.565],button=[1,.757,.055]
+const paint={top_head_shell:cream,trunk_base:cream,left_shell:cream,right_shell:cream,upper_leg_left:cream,upper_leg_right:cream,face_part:face,bottom_head_shell:orange,jaw:orange,foot_left:orange,foot_right:orange,ankle_left:orange,ankle_right:orange,eye:amber,jaw_soft:amber,soft_mouth_top:amber,sole_left__insert_molding:yellow,sole_right__insert_molding:yellow,xl330_pg:black,xl330_mg:black,yaw2roll:black,np_f550_f570_3200mah:black,th_6p_l5_8_w5_8_p2_00_ls4_5_tl:button,flash_lens:[.91,.933,.949]}
 function build(n,parent){
   const body=group(parent)
   if(parent!==base)place(body,n.pose)
   const pivot=group(body)
   if(n.joint)joints[n.joint]=pivot
   for(const [key,p] of Object.entries(n.sites))place(sites[key]=group(pivot),p)
-  for(const [name,p,rgb] of n.parts){
+  for(const [name,p] of n.parts){
     if(!geos[name]){
       const [v,f]=data[name],g=geos[name]=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(Float32Array.from(new Int16Array(bytes(v)),x=>x/200000),3))
@@ -149,7 +149,8 @@ function build(n,parent){
       // The helper merges points on a 0.01 grid, so work in millimetres.
       geos[name]=toCreasedNormals(g.scale(1000,1000,1000),35*Math.PI/180).scale(.001,.001,.001)
     }
-    const color=new T.Color(...(paint[name]||rgb)).convertSRGBToLinear()
+    // Dimmed: the scene's lights would wash the pale parts out to white.
+    const color=new T.Color(...(paint[name]||grey) /* every other part is bare mechanics */).convertSRGBToLinear().multiplyScalar(.72)
     const mesh=new T.Mesh(geos[name],new T.MeshStandardMaterial({color,roughness:.58,metalness:.09}))
     robotMeshes.push(mesh)
     if(name==='flash_lens')flashLens=mesh.material
