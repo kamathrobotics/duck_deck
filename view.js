@@ -173,9 +173,9 @@ const glow=document.createElement('canvas');glow.width=glow.height=64
 fade.addColorStop(0,'#fff');fade.addColorStop(.3,'#fff6');fade.addColorStop(1,'#fff0')
 pen.fillStyle=fade;pen.fillRect(0,0,64,64)}
 const halo=new T.CanvasTexture(glow),ledColors={green:0x35e07c,red:0xff3b4e,white:0xdcf0ff},ledOff=0x2a2d32
-const leds=[[-.0441,-.0057,-.0661],[-.0448,-.0007,-.0661],
-  [.0448,-.0007,-.0659],[.0443,-.0048,-.0659],[.0436,-.0088,-.0659],
-  [-.018,-.0286,-.0722],[-.0319,-.0205,.0404]].map(at=>{
+const leds=[[-.043,-.0057,-.0661],[-.0437,-.0007,-.0661],
+  [.0437,-.0007,-.0659],[.0432,-.0048,-.0659],[.0425,-.0088,-.0659],
+  [-.018,-.0286,-.0714],[-.0319,-.0205,.0392]].map(at=>{
   const dot=new T.Mesh(new T.SphereGeometry(.0013,12,8),new T.MeshBasicMaterial({color:ledOff,toneMapped:false}))
   const shine=new T.Sprite(new T.SpriteMaterial({map:halo,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
   dot.position.fromArray(at);shine.scale.setScalar(.011);shine.visible=false
@@ -185,7 +185,8 @@ const leds=[[-.0441,-.0057,-.0661],[-.0448,-.0007,-.0661],
 // The last is on the body, not the head: PWR, in the outer of the two holes on the right shell (CHG,
 // in the inner one, only lights on a charger).
 sites.imu.parent.add(leds[6].dot)
-leds[6].shine.position.z=.0015   // clear of the shell, which would cut the glow in half
+// The dots sit almost flush in their holes. Each glow stands clear, or the shell would cut it in half.
+leds.forEach(({dot,shine},i)=>i<5?shine.position.x=Math.sign(dot.position.x)*.0012:shine.position.z=i<6?-.0012:.0012)
 window.setLeds=looks=>looks.forEach((look,i)=>leds[i].look=look)
 // The kernel's blink: half a second on, half a second off.
 function lightLeds(){
