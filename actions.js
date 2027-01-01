@@ -1,6 +1,6 @@
 // Actions share labels across modes, never a transport. Only the simulator
 // accepts scene clicks. Head gestures use the same commands as the right stick.
-const skillLabels={sit_toggle:'Sit / stand',ground_pick:'Ground pick',kick_left:'Kick left',kick_right:'Kick right',roulade:'Roll',excited:'Excited',yes:'Yes',no:'No'}
+const skillLabels={sit_toggle:'Sit / stand',ground_pick:'Ground pick',kick_left:'Kick left',kick_right:'Kick right',excited:'Excited',yes:'Yes',no:'No'}
 const modeLabels={explore:'Explore',laser:'Laser',soccer:'Football'}
 const routes={explore:'robot.autonomous',laser:'robot.laserTrack',soccer:'robot.soccer'}
 let poweredOff=false // a shutdown was sent to this robot
@@ -182,7 +182,7 @@ function startSkill(name){
 function installSkills(names=skillNames){
   skillNames=names
   installed=new Set(names)
-  names=names.filter(name=>!Object.values(padSkills).includes(name)&&!emotes[name]&&name!=='devastated') // pad, keyboard and Emotes have these; devastated is left out
+  names=names.filter(name=>!Object.values(padSkills).includes(name)&&!emotes[name]&&!['devastated','roulade'].includes(name)) // pad, keyboard and Emotes have these; devastated and the roll are left out
   const buttons=names.map(name=>{
     const button=document.createElement('button')
     button.dataset.skill=name
@@ -191,6 +191,35 @@ function installSkills(names=skillNames){
     return button
   })
   $('skills').replaceChildren(...buttons)
+}
+// The robot's ToF theremin: a hand in front of the beak is the pitch, and closer is higher.
+let theremin=false,thereminMouth=0,tone
+const thereminOn=()=>theremin||!demo&&!!state.theremin
+function toggleTheremin(){
+  if(thereminOn())return stopTheremin()
+  if(!actionAllowed())return
+  theremin=true
+  if(!demo)return rpc('robot.theremin',{active:true}) // the robot plays it itself
+  audio??=new AudioContext();audio.resume()
+}
+function stopTheremin(){
+  if(!demo&&thereminOn())rpc('robot.theremin',{active:false})
+  theremin=false;playTheremin()
+}
+// The simulator's own playing, by the robot's rules (kinematics/src/hand.rs): of the zones 10 to 70 cm
+// away, the fifth nearest is the hand. ponytail: a plain tone in a fixed range, not this duck's voice.
+function playTheremin(){
+  const frame=demo&&theremin&&latest&&now()-lastDepth<500?latest:null
+  const near=(frame?.distance_mm||[]).filter((mm,i)=>[4,5,6,9,10,12,13].includes(frame.status[i])&&mm>=100&&mm<=700).sort((a,b)=>a-b)
+  const closeness=near.length>=2?(700-near[Math.floor(near.length/5)])/600:null
+  thereminMouth=closeness??0
+  if(closeness===null){tone?.gain.gain.setTargetAtTime(0,audio.currentTime,.05);return}
+  if(!tone){
+    tone={osc:audio.createOscillator(),gain:audio.createGain()}
+    tone.gain.gain.value=0;tone.osc.connect(tone.gain).connect(audio.destination);tone.osc.start()
+  }
+  tone.osc.frequency.setTargetAtTime(220*4**closeness,audio.currentTime,.03)
+  tone.gain.gain.setTargetAtTime(.12*$('volume').value/100,audio.currentTime,.03)
 }
 function actionAllowed(){
   return demo?simReady&&['walk','sit'].includes(state.policy):armed&&ready()
@@ -210,7 +239,7 @@ function clearAuto(){
 }
 function resetActions(){
   askedSit=false
-  gesture='';idleEmote=false;wake();setLooking(false);seated=null;auto='';actionWait=kickAfter=mapTime=0
+  gesture='';idleEmote=false;theremin=false;playTheremin();wake();setLooking(false);seated=null;auto='';actionWait=kickAfter=mapTime=0
   setMapping(true) // mapping starts on
   installSkills(demo?Object.keys({...skillLabels,...emotes}):[])
 }
@@ -235,6 +264,7 @@ function bindActions(){
     return button
   }))
   $('look').onclick=()=>setLooking(!looking)
+  $('theremin').onclick=toggleTheremin
   $('arena').onclick=$('video').onclick=lookTap
   for(const button of document.querySelectorAll('[data-mode]')){
     const name=button.dataset.mode
@@ -253,7 +283,14 @@ function bindActions(){
     }
   }
   $('mapToggle').onclick=()=>setMapping(!mapping,true)
-  $('newMap').onclick=e=>{e.preventDefault();window.autod.forget();window.tagMap.forget();window.voxels.clear();window.floorOverlay.forget();window.robotOverlay.forget();window.trail.clear()}
+  $('newMap').onclick=e=>{
+    e.preventDefault()
+    if(!demo){
+      if(!session?.ready||!confirm('Wipe the map on the robot? This cannot be undone.'))return
+      rpc('map.wipe')
+    }
+    window.autod.forget();window.tagMap.forget();window.voxels.clear();window.floorOverlay.forget();window.robotOverlay.forget();window.trail.clear()
+  }
 }
 window.simTap=point=>{
   if(!demo||!simReady)return
@@ -288,13 +325,15 @@ function updateActions(){
     b.disabled=!installed.has(name)||!actionAllowed()||busy()||!!running||sitting||now()<actionWait
   }
   $('look').disabled=!actionAllowed()||!!running
+  $('theremin').setAttribute('aria-pressed',String(thereminOn()))
+  $('theremin').disabled=!thereminOn()&&!actionAllowed()
   for(const b of document.querySelectorAll('[data-mode]')){
     const selected=b.dataset.mode===running
     b.setAttribute('aria-pressed',String(selected))
     b.disabled=!selected&&(!actionAllowed()||sitting||busy()||!!running)
   }
   $('mapToggle').disabled=demo?!simReady:!session?.ready
-  $('newMap').hidden=!demo
+  $('newMap').disabled=!demo&&!session?.ready
   if(mapping&&now()>mapTime){
     mapTime=now()+(demo?200:1500)
     if(demo){

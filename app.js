@@ -19,7 +19,7 @@ function render(){
   const simulatedDepth=window.updateScene?.(s,model,now()-lastDepth<1200?latest:null,demo,command[2])
   if(simulatedDepth)depth(simulatedDepth)
   // A session swaps the address box for the link status and battery.
-  $('host').hidden=!!session;$('batt').hidden=!session;$('vitals').hidden=!session
+  $('host').hidden=!!session;$('batt').hidden=!session;$('vitals').hidden=!session;$('vetCard').hidden=!session
   $('connect').dataset.link=!session?'off':session.ready?'on':'wait'
   show('power',fmt(b?.percent)+'%')
   $('batt').querySelector('u').style.width=(b?.percent||0)+'%'
@@ -33,6 +33,20 @@ function render(){
   show('motorTemp',fmt(h.motors?.max_c));bad('motorTemp',h.motors?.max_c>=60)
   show('safety',flags()||(s.safety?'Upright':'—'));bad('safety',flags())
   $('health').title='Robot · board/motor temperature · safety. '+(h.reason||'')
+}
+// The robot's lifetime record, as `robot.vetbook` answers it. Read only.
+let vetTime=0
+$('vetCard').ontoggle=()=>vetTime=0
+function showVetbook(book){
+  const life=book.life||{},hours=s=>((s||0)/3600).toFixed(1)+' h',day=t=>new Date(t*1000).toLocaleDateString()
+  const rows=[['Opened',book.opened?day(book.opened):'—'],['Switched on',hours(life.powered_s)],['Motors on',hours(life.torqued_s)],
+    ['Walking',hours(life.walking_s)],['Distance',fmt(life.distance_m)+' m'],['Falls',life.falls||0],['Pick-ups',life.pickups||0],
+    ['Boots',life.boots||0],['Charges',life.charges||0],['Updates',life.updates||0],['Hottest motor',fmt(life.hottest_motor_c)+' °C'],
+    ['Servos replaced',(book.motors||[]).reduce((n,m)=>n+(m.retired?.length||0),0)],
+    ...(book.events||[]).slice(-5).reverse().map(e=>[day(e.at),e.text||e.kind])]
+  $('vetbook').replaceChildren(...rows.flatMap(row=>row.map((text,i)=>{
+    const cell=document.createElement(i?'dd':'dt');cell.textContent=text;return cell
+  })))
 }
 function flags(){
   return Object.entries({limp:'Limp',fallen:'Fallen',picked_up:'Picked up'}).filter(([k])=>state.safety?.[k]).map(([,label])=>label).join(' · ')
@@ -55,7 +69,7 @@ function simulate(){
   }
   state=next
   window.autod.sense(state,now()-lastDepth<1200?latest:null,command)
-  state.joints[9]=Math.max(mouth,emoteMouth)*Math.PI/6
+  state.joints[9]=Math.max(mouth,emoteMouth,thereminMouth)*Math.PI/6
   state.lamp=light
   health={healthy:true,battery:{volts:7.92,percent:78},cpu_temp_c:46,motors:{max_c:37}}
 }
@@ -101,6 +115,8 @@ $('volume').onchange=()=>{
   if(demo)localStorage.setItem('duck.volume',volume)
   else if(session?.ready)rpc('robot.setVolume',{volume})
 }
+// The browser saves its own copy of the picture. A real robot is also asked to take and keep one.
+$('snap').addEventListener('click',()=>{if(!demo)rpc('photo.take')})
 // Synthesized preview. Pitch and volume follow the trigger travel.
 function voice(i,level){
   let v=voices[i]
@@ -268,7 +284,7 @@ function stop(reason,explicit=false){
   if(explicit&&demo&&['kick_left','kick_right','ground_pick','roulade'].includes(state.policy))window.practice.action('stop')
   if(explicit)stopped=true
   triggerLocked=true
-  beak(0);sounds(0,0);pose([0,0])
+  beak(0);sounds(0,0);stopTheremin();pose([0,0])
   aim([0,0])
   if(demo){command=zero();simStopped=true}
   else if(armed||explicit){move(zero());rpc('robot.stop')}
@@ -321,12 +337,12 @@ function receive(s,msg){
   const name=request.method
   if(error||result?.accepted===false){
     if(name==='robot.shutdown')poweredOff=false
-    const what={'robot.move':'Drive','robot.head':'Head','robot.pose':'Body','robot.do':'Action','robot.enable':'Policy','robot.init':'Motors','robot.rest':'Motors off','robot.shutdown':'Power off','robot.autonomous':'Explore','robot.laserTrack':'Laser track','robot.soccer':'Football','tof.stream':'Depth sensor','robot.volume':'Volume','robot.setVolume':'Volume'}[name]||(name.startsWith('map.')?'Map':'Request')
+    const what={'robot.move':'Drive','robot.head':'Head','robot.pose':'Body','robot.do':'Action','robot.enable':'Policy','robot.init':'Motors','robot.rest':'Motors off','robot.shutdown':'Power off','robot.autonomous':'Explore','robot.laserTrack':'Laser track','robot.soccer':'Football','tof.stream':'Depth sensor','robot.volume':'Volume','robot.setVolume':'Volume','robot.theremin':'Theremin','robot.vetbook':'Vet book','photo.take':'Robot photo','map.wipe':'Map wipe'}[name]||(name.startsWith('map.')?'Map':'Request')
     const why=what+' refused · '+(error?.message||result?.reason||'No reason given')
     if(Object.values(routes).includes(name)){auto='';show('note',why)}
-    else if(name.startsWith('map.')){window.floorOverlay.clear();window.robotOverlay.clear();window.voxels.noMapService()}
+    else if(name.startsWith('map.')&&name!=='map.wipe'){window.floorOverlay.clear();window.robotOverlay.clear();window.voxels.noMapService()}
     else if(name==='robot.move'||name==='robot.head'||name==='robot.pose')stop(why)
-    else show('note',why)
+    else{if(name==='robot.theremin')theremin=false;show('note',why)}
     return
   }
   if(name==='robot.skills'){
@@ -339,6 +355,8 @@ function receive(s,msg){
     else window.voxels.status(result)
   }
   if(name==='robot.do')rpc('robot.policies')
+  if(name==='photo.take')show('note','Photo also saved on the robot')
+  if(name==='robot.vetbook')showVetbook(result)
   if(name==='robot.policies')seated=result.sitting??null
   if(name==='robot.model')model=result
   if(name==='robot.health'){health=result;lastHealth=now()}
@@ -717,6 +735,8 @@ function tick(){
   if(nextMode&&!autonomous())chooseMode(nextMode)
   showStatus()
   accessories(p)
+  playTheremin()
+  if(session?.ready&&$('vetCard').open&&t>vetTime){vetTime=t+10000;rpc('robot.vetbook')}
   if(session){
     if(!session.ready&&t-session.started>15000)return reset('Connect timed out')
     for(const [id,r] of session.pending)if(t-r.time>5000)session.pending.delete(id)

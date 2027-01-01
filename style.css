@@ -31,6 +31,7 @@ b,#note{font:13px monospace;color:#fff4da}
 #note{color:#ffac52}
 footer{bottom:12px}#guide{font-size:13px;line-height:1.7}
 @media(max-height:740px){details{padding:7px}.row{padding:3px 0}}
+#vetbook{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font:12px monospace;color:#fff4da}#vetbook dd{margin:0;text-align:right;overflow-wrap:anywhere}
 #actions .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#skills,#modes{display:contents}
 /* Look at: the camera picture takes a tap. */
 .looking #arena,.looking #video{cursor:crosshair;border-color:var(--gold)}
