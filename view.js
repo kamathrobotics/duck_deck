@@ -172,18 +172,20 @@ const glow=document.createElement('canvas');glow.width=glow.height=64
 {const pen=glow.getContext('2d'),fade=pen.createRadialGradient(32,32,0,32,32,32)
 fade.addColorStop(0,'#fff');fade.addColorStop(.3,'#fff6');fade.addColorStop(1,'#fff0')
 pen.fillStyle=fade;pen.fillRect(0,0,64,64)}
-const halo=new T.CanvasTexture(glow),ledColors={green:0x35e07c,red:0xff3b4e,blue:0x6f9bff},ledOff=0x2a2d32
+const halo=new T.CanvasTexture(glow),ledColors={green:0x35e07c,red:0xff3b4e,white:0xdcf0ff},ledOff=0x2a2d32
 const leds=[[-.0441,-.0057,-.0661],[-.0448,-.0007,-.0661],
   [.0448,-.0007,-.0659],[.0443,-.0048,-.0659],[.0436,-.0088,-.0659],
-  [-.018,-.0286,-.0722],[-.0355,-.0283,.0392]].map(at=>{
+  [-.018,-.0286,-.0722],[-.0319,-.0205,.0404]].map(at=>{
   const dot=new T.Mesh(new T.SphereGeometry(.0013,12,8),new T.MeshBasicMaterial({color:ledOff,toneMapped:false}))
   const shine=new T.Sprite(new T.SpriteMaterial({map:halo,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
   dot.position.fromArray(at);shine.scale.setScalar(.011);shine.visible=false
   dot.add(shine);sites.head_camera.parent.add(dot)
   return {dot,shine,look:''}
 })
-// The last is on the body, not the head: the blue light at the back of the right shell.
+// The last is on the body, not the head: PWR, in the outer of the two holes on the right shell (CHG,
+// in the inner one, only lights on a charger).
 sites.imu.parent.add(leds[6].dot)
+leds[6].shine.position.z=.0015   // clear of the shell, which would cut the glow in half
 window.setLeds=looks=>looks.forEach((look,i)=>leds[i].look=look)
 // The kernel's blink: half a second on, half a second off.
 function lightLeds(){
