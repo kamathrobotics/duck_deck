@@ -1,5 +1,6 @@
 """Bundle Pollen's MJCF visuals as indexed triangle buffers for offline use."""
 import base64, json, struct, subprocess, xml.etree.ElementTree as ET
+from math import cos, pi
 from pathlib import Path
 # The export from the final production CAD, read from git so that the checkout does not matter.
 def source(path):
@@ -38,14 +39,30 @@ def slab(a,b,low,high,z0,z1):
 def end_wall(x,y0,y1,z0,z1):
     q=[(x,y0,z0),(x,y1,z0),(x,y1,z1),(x,y0,z1)]
     return [[q[0],q[1],q[2]],[q[0],q[2],q[3]]]
+def drilled(a,b,low,high,holes,z0,z1):
+    """As slab, with a round 2.5 mm screw hole at each of holes."""
+    r=1.25
+    half=lambda x,hx:max(r*r-(x-hx)**2,0)**.5
+    cuts={a,b,*(a+i/4 for i in range(int((b-a)*4)+1)),*(hx+r*cos(k*pi/12) for hx,_ in holes for k in range(13))}
+    xs=sorted({round(x,4) for x in cuts if a<=x<=b})
+    out=[]
+    for p,q in zip(xs,xs[1:]):
+        bottom=low
+        for hx,hy in sorted(holes,key=lambda h:h[1]):
+            if abs((p+q)/2-hx)<r:
+                out+=slab(p,q,bottom,lambda x:hy-half(x,hx),z0,z1)
+                bottom=lambda x,hx=hx,hy=hy:hy+half(x,hx)
+        out+=slab(p,q,bottom,high,z0,z1)
+    return out
 def neck_board():
     # About 21 mm from the middle to each end, with a round bite for the pivot. The back edge (+x) has a
     # wide part for six pads and the front edge a small bump, both with angled corners.
     end=lambda x:min(20.5,25-max(56-x*x,0)**.5)
     board=[]
     def piece(a,b,up,down):
-        board.extend(slab(a,b,lambda x:-25-up(x),lambda x:-25+down(x),26,27.2))
-    for i in range(38):piece(-10+i/2,-9.5+i/2,end,end)
+        board.extend(drilled(a,b,lambda x:-25-up(x),lambda x:-25+down(x),holes,26,27.2))
+    holes=[(x,y) for x in (-8,8) for y in (-27.5,-22.5)]     # where the neck plate's holes are
+    board+=drilled(-10,9,lambda x:-25-end(x),lambda x:-25+end(x),holes,26,27.2)
     corner=lambda x:max(0,10.5-x)*4/3
     for a,b in ((9,10.5),(10.5,13.4)):piece(a,b,lambda x:11+corner(x),lambda x:9+corner(x))
     slope=lambda x:(x+11)*3/4 if x>-11 else (x+11)*3/2
@@ -59,27 +76,20 @@ def neck_board_metal():
     def block(x,y,half,top):
         a,b=x-half,x+half
         metal.extend(slab(a,b,lambda _:y-half,lambda _:y+half,27.2,top)+end_wall(a,y-half,y+half,27.2,top)+end_wall(b,y-half,y+half,27.2,top))
-    for x in (-8,8):
-        for y in (-27.5,-22.5):block(x,y,1.2,28.2)              # screw heads, where the neck plate's holes are
     # Pads, by column: x, then the distances from the middle, towards the body positive.
     for x,column in ((-8.6,(-18.5,-16,-13.5,13.5,16,18.5)),(7.6,(-18.5,-16,-13.5,13.5,16,18.5)),
                      (11.9,(-8,-5.5,-3,3,5.5,8))):
         for d in column:block(x,-25+d,.75,27.4)
     return metal
 # The boards in the two thighs, on the motor faces that the rigidity plate leaves free (z=28). No video
-# shows them, because the thigh shell covers them: the four screws are where the plate's holes are, and
+# shows them, because the thigh shell covers them: the four screw holes are where the plate's are, and
 # the outline is a guess that joins them. Millimetres in the left thigh's frame; the right one mirrors it.
 def knee_board():
     top=lambda x:10-max(x-27,0)*6/19
+    holes=[(22.4,8),(22.4,-8),(27.8,.4),(43.8,.4)]
     board=[]
-    for a,b,low in ((9,26,-10),(26,27,-14),(27,45,-14)):board+=slab(a,b,lambda _:low,top,28,29.2)
-    return board+end_wall(9,-10,10,28,29.2)+end_wall(26,-14,-10,28,29.2)+end_wall(45,-14,top(45),28,29.2)
-def knee_board_metal():
-    metal=[]
-    for x,y in ((22.4,8),(22.4,-8),(27.8,.4),(43.8,.4)):
-        a,b,low,high=x-1.2,x+1.2,y-1.2,y+1.2
-        metal+=slab(a,b,lambda _:low,lambda _:high,29.2,30.2)+end_wall(a,low,high,29.2,30.2)+end_wall(b,low,high,29.2,30.2)
-    return metal
+    for a,b,low in ((9,26,-10),(26,27,-14),(27,45.3,-14)):board+=drilled(a,b,lambda _,low=low:low,top,holes,28,29.2)
+    return board+end_wall(9,-10,10,28,29.2)+end_wall(26,-14,-10,28,29.2)+end_wall(45.3,-14,top(45.3),28,29.2)
 def mirrored(triangles):return [[(x,-y,z) for x,y,z in reversed(t)] for t in triangles]
 def add(parts,name,mesh):
     pack(name,stl(mesh))
@@ -92,14 +102,12 @@ def body(n):
         parts.append([name,pose(g),colors[g.get('material')]])
     shown={g.get('mesh') for g in n.findall('geom[@class="visual"]')}
     if 'neck' in shown:
-        data=stl(neck_board())
+        data=stl(neck_board()+neck_board_metal())
         Path('neck_link_pcb.stl').write_bytes(data)
         pack('neck_link_pcb',data);parts.append(['neck_link_pcb',[[0,0,0],[1,0,0,0]],[.5,.5,.5]])
-        add(parts,'neck_link_pcb_metal',neck_board_metal())
     for side,flip in (('left',list),('right',mirrored)):
         if 'upper_leg_rigidity_plate_'+side in shown:
             add(parts,'knee_link_pcb_'+side,flip(knee_board()))
-            add(parts,'knee_link_pcb_'+side+'_metal',flip(knee_board_metal()))
     j=n.find('joint')
     return dict(name=n.get('name'),pose=pose(n),joint=j.get('name') if j is not None else None,
         sites={s.get('name'):pose(s) for s in n.findall('site')},parts=parts,children=list(map(body,n.findall('body'))))

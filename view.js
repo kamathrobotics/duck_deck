@@ -133,7 +133,7 @@ let flashLens=null
 // The colours of Pollen's Cream duck, from the part table of their simulator (Hugging Face Space
 // pollen-robotics/microduck-simulator). The CAD export's own colours differ.
 const cream=[.949,.937,.910],face=[.608,.596,.573],orange=[1,.478,.184],amber=[1,.710,.180],yellow=[1,.824,.247],black=[.114,.114,.122],grey=[.545,.545,.565],button=[1,.757,.055]
-const paint={top_head_shell:cream,trunk_base:cream,left_shell:cream,right_shell:cream,upper_leg_left:cream,upper_leg_right:cream,face_part:face,bottom_head_shell:orange,jaw:orange,foot_left:orange,foot_right:orange,ankle_left:orange,ankle_right:orange,eye:amber,jaw_soft:amber,soft_mouth_top:amber,sole_left__insert_molding:yellow,sole_right__insert_molding:yellow,prt0001:[.03,.03,.035],cable_guide:black,knee_link_pcb_left:[.07,.07,.08],knee_link_pcb_left_metal:[.78,.78,.8],knee_link_pcb_right:[.07,.07,.08],knee_link_pcb_right_metal:[.78,.78,.8],neck_link_pcb:[.07,.07,.08],neck_link_pcb_metal:[.78,.78,.8],xl330_pg:black,xl330_mg:black,yaw2roll:black,np_f550_f570_3200mah:black,th_6p_l5_8_w5_8_p2_00_ls4_5_tl:button,flash_lens:[.91,.933,.949]}
+const paint={top_head_shell:cream,trunk_base:cream,left_shell:cream,right_shell:cream,upper_leg_left:cream,upper_leg_right:cream,face_part:face,bottom_head_shell:orange,jaw:orange,foot_left:orange,foot_right:orange,ankle_left:orange,ankle_right:orange,eye:amber,jaw_soft:amber,soft_mouth_top:amber,sole_left__insert_molding:yellow,sole_right__insert_molding:yellow,prt0001:[.03,.03,.035],cable_guide:black,knee_link_pcb_left:black,knee_link_pcb_right:black,neck_link_pcb:black,xl330_pg:black,xl330_mg:black,yaw2roll:black,np_f550_f570_3200mah:black,th_6p_l5_8_w5_8_p2_00_ls4_5_tl:button,flash_lens:[.91,.933,.949]}
 function build(n,parent){
   const body=group(parent)
   if(parent!==base)place(body,n.pose)
@@ -152,6 +152,12 @@ function build(n,parent){
     // Dimmed: the scene's lights would wash the pale parts out to white.
     const color=new T.Color(...(paint[name]||grey) /* every other part is bare mechanics */).convertSRGBToLinear().multiplyScalar(.72)
     const mesh=new T.Mesh(geos[name],new T.MeshStandardMaterial({color,roughness:.58,metalness:.09}))
+    // Circuit boards have a glossy solder mask. There is nothing in the scene for it to reflect, so the
+    // sheen is added by hand, from a light fixed above the camera.
+    if(name.includes('link_pcb')){
+      mesh.material.roughness=.2;mesh.material.metalness=.3
+      mesh.material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\n{vec3 v=normalize(vViewPosition);float h=max(dot(normal,normalize(v+vec3(.2,.55,.8))),0.);gl_FragColor.rgb+=.16*pow(h,6.)+.12*pow(1.-abs(dot(normal,v)),3.);}')}
+    }
     robotMeshes.push(mesh)
     if(name==='flash_lens')flashLens=mesh.material
     place(mesh,p);pivot.add(mesh)
