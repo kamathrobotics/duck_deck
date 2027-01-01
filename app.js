@@ -205,10 +205,11 @@ function showLeds(){
   else if(gauge<gaugeOf(percent-3)||gauge>gaugeOf(percent+3))gauge=gaugeOf(percent)
   const status=demo&&!simReady?'green blink'
     :health.healthy?'green':health.degraded?'red blink':health.healthy===false?'red':''
-  // In the order of view.js: status, network, battery bottom to top, camera.
+  // In the order of view.js: status, network, battery bottom to top, camera, the body's own light.
+  // The firmware does not drive that last one: it is taken to be on whenever the duck has power.
   leds=[status,demo||live?'green':'',
     ['','red blink','red','green','green','green'][gauge],gauge>3?'green':'',gauge>4?'green':'',
-    (demo?$('record').getAttribute('aria-pressed')==='true':live&&$('video').readyState>=2)?'red':'']
+    (demo?$('record').getAttribute('aria-pressed')==='true':live&&$('video').readyState>=2)?'red':'',demo||live?'blue':'']
   window.setLeds?.(leds)
 }
 // Policy, motors and power as lamps. What to press or how long to hold goes in the bottom bar.

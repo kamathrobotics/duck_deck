@@ -133,7 +133,7 @@ let flashLens=null
 // The colours of Pollen's Cream duck, from the part table of their simulator (Hugging Face Space
 // pollen-robotics/microduck-simulator). The CAD export's own colours differ.
 const cream=[.949,.937,.910],face=[.608,.596,.573],orange=[1,.478,.184],amber=[1,.710,.180],yellow=[1,.824,.247],black=[.114,.114,.122],grey=[.545,.545,.565],button=[1,.757,.055]
-const paint={top_head_shell:cream,trunk_base:cream,left_shell:cream,right_shell:cream,upper_leg_left:cream,upper_leg_right:cream,face_part:face,bottom_head_shell:orange,jaw:orange,foot_left:orange,foot_right:orange,ankle_left:orange,ankle_right:orange,eye:amber,jaw_soft:amber,soft_mouth_top:amber,sole_left__insert_molding:yellow,sole_right__insert_molding:yellow,xl330_pg:black,xl330_mg:black,yaw2roll:black,np_f550_f570_3200mah:black,th_6p_l5_8_w5_8_p2_00_ls4_5_tl:button,flash_lens:[.91,.933,.949]}
+const paint={top_head_shell:cream,trunk_base:cream,left_shell:cream,right_shell:cream,upper_leg_left:cream,upper_leg_right:cream,face_part:face,bottom_head_shell:orange,jaw:orange,foot_left:orange,foot_right:orange,ankle_left:orange,ankle_right:orange,eye:amber,jaw_soft:amber,soft_mouth_top:amber,sole_left__insert_molding:yellow,sole_right__insert_molding:yellow,prt0001:[.03,.03,.035],cable_guide:black,knee_link_pcb_left:[.07,.07,.08],knee_link_pcb_left_metal:[.78,.78,.8],knee_link_pcb_right:[.07,.07,.08],knee_link_pcb_right_metal:[.78,.78,.8],neck_link_pcb:[.07,.07,.08],neck_link_pcb_metal:[.78,.78,.8],xl330_pg:black,xl330_mg:black,yaw2roll:black,np_f550_f570_3200mah:black,th_6p_l5_8_w5_8_p2_00_ls4_5_tl:button,flash_lens:[.91,.933,.949]}
 function build(n,parent){
   const body=group(parent)
   if(parent!==base)place(body,n.pose)
@@ -166,16 +166,18 @@ const glow=document.createElement('canvas');glow.width=glow.height=64
 {const pen=glow.getContext('2d'),fade=pen.createRadialGradient(32,32,0,32,32,32)
 fade.addColorStop(0,'#fff');fade.addColorStop(.3,'#fff6');fade.addColorStop(1,'#fff0')
 pen.fillStyle=fade;pen.fillRect(0,0,64,64)}
-const halo=new T.CanvasTexture(glow),ledColors={green:0x35e07c,red:0xff3b4e},ledOff=0x2a2d32
+const halo=new T.CanvasTexture(glow),ledColors={green:0x35e07c,red:0xff3b4e,blue:0x6f9bff},ledOff=0x2a2d32
 const leds=[[-.0441,-.0057,-.0661],[-.0448,-.0007,-.0661],
   [.0448,-.0007,-.0659],[.0443,-.0048,-.0659],[.0436,-.0088,-.0659],
-  [-.018,-.0286,-.0722]].map(at=>{
+  [-.018,-.0286,-.0722],[-.0355,-.0283,.0392]].map(at=>{
   const dot=new T.Mesh(new T.SphereGeometry(.0013,12,8),new T.MeshBasicMaterial({color:ledOff,toneMapped:false}))
   const shine=new T.Sprite(new T.SpriteMaterial({map:halo,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
   dot.position.fromArray(at);shine.scale.setScalar(.011);shine.visible=false
   dot.add(shine);sites.head_camera.parent.add(dot)
   return {dot,shine,look:''}
 })
+// The last is on the body, not the head: the blue light at the back of the right shell.
+sites.imu.parent.add(leds[6].dot)
 window.setLeds=looks=>looks.forEach((look,i)=>leds[i].look=look)
 // The kernel's blink: half a second on, half a second off.
 function lightLeds(){
