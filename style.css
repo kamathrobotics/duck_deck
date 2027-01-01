@@ -130,6 +130,7 @@ footer #vitals[hidden]+.brand{margin-left:auto}
 #vol[data-level="0"] .w1,#vol[data-level="0"] .w2,#vol[data-level="1"] .w2,#vol:not([data-level="0"]) .mute{display:none}
 #volbox{position:fixed;inset:calc(var(--head,48px) + 16px) 14px auto auto;margin:0;padding:10px 12px;background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:10px;align-items:center;gap:10px}
 #volbox:popover-open{display:flex}
+#vet[hidden]{display:none}#vetCard{position:fixed;inset:calc(var(--head,48px) + 16px) 14px auto auto;margin:0;padding:10px 12px;max-width:min(340px,90vw);max-height:70vh;overflow:auto;background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:10px}
 #volume{width:180px;margin:0}#volText{min-width:4ch;text-align:right}
 /* Camera picture-in-picture: 360 px wide on the 1280 px Steam Deck screen. */
 #cards{position:fixed;z-index:1;top:calc(var(--head,48px) + 22px);right:14px;bottom:var(--stack,104px);width:clamp(244px,28vw,360px);overflow:auto;pointer-events:none;scrollbar-width:thin}

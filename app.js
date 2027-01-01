@@ -19,7 +19,8 @@ function render(){
   const simulatedDepth=window.updateScene?.(s,model,now()-lastDepth<1200?latest:null,demo,command[2])
   if(simulatedDepth)depth(simulatedDepth)
   // A session swaps the address box for the link status and battery.
-  $('host').hidden=!!session;$('batt').hidden=!session;$('vitals').hidden=!session;$('vetCard').hidden=!session
+  $('host').hidden=!!session;$('batt').hidden=!session;$('vitals').hidden=!session;$('vet').hidden=!session
+  if(!session&&$('vetCard').matches(':popover-open'))$('vetCard').hidePopover()
   $('connect').dataset.link=!session?'off':session.ready?'on':'wait'
   show('power',fmt(b?.percent)+'%')
   $('batt').querySelector('u').style.width=(b?.percent||0)+'%'
@@ -736,7 +737,7 @@ function tick(){
   showStatus()
   accessories(p)
   playTheremin()
-  if(session?.ready&&$('vetCard').open&&t>vetTime){vetTime=t+10000;rpc('robot.vetbook')}
+  if(session?.ready&&$('vetCard').matches(':popover-open')&&t>vetTime){vetTime=t+10000;rpc('robot.vetbook')}
   if(session){
     if(!session.ready&&t-session.started>15000)return reset('Connect timed out')
     for(const [id,r] of session.pending)if(t-r.time>5000)session.pending.delete(id)

@@ -38,7 +38,7 @@ X on the gamepad, or F on the keyboard, toggles the light.
 
 Actions has Explore, Look at and Mapping, then Laser, Theremin and Football. **Theremin** is the robot's own: a hand 10 to 70 cm in front of the beak sets the pitch, closer is higher, and the beak opens with it. In simulation it plays a plain tone from the simulated ToF, so a wall or the ball in that range plays too. A real robot plays it in its own voice, and needs `[theremin] enabled = true`. Custom skills installed on a robot are listed below these.
 
-With a robot connected, the **Vet book** card shows its lifetime record (`robot.vetbook`), the picture button also asks the robot to keep a photo (`photo.take`; the web connection cannot read it back), and the bin button on the Map card also wipes the robot's map (`map.wipe`, after you confirm).
+With a robot connected, the **Vet book** button on the top bar shows its lifetime record (`robot.vetbook`), the picture button also asks the robot to keep a photo (`photo.take`; the web connection cannot read it back), and the bin button on the Map card also wipes the robot's map (`map.wipe`, after you confirm).
 
 In simulation the skills run ONNX policies. On hardware, arm first and select an installed skill to send robot.do. The seat latch uses sit_toggle, with robot.policies reporting posture. Custom skills requiring additional parameters can be refused by the robot.
 
